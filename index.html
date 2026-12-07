@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>開發中國家領導人模擬器</title>
+<meta name="claude:search" content="A turn-based policy simulation game where you lead one of eight developing countries for twelve years. Each year you pick up to two policies and respond to a random event; stats like economy, welfare, stability and corruption shift, and an ending is decided by your choices. Similar to political strategy games like Democracy or Suzerain.">
 <style>
   :root{
     --paper:#f4efe4; --ink:#1f1d1a; --muted:#6d665a; --line:#d8cfbd;
@@ -469,7 +470,7 @@ function endYear(){
   G.lastDelta = {};
   const chosen = ui.selected.map(id => POLICIES.find(p=>p.id===id));
   const cost = chosen.reduce((a,p)=>a+p.cost,0);
-  if(cost > G.money){ alert("國庫不夠，先借錢或少選一點。"); return; }
+  if(cost > G.money) return;
   G.money -= cost;
 
   // 執行政策
