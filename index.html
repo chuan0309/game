@@ -4,737 +4,959 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>開發中國家領導人模擬器</title>
-<meta name="claude:search" content="A turn-based policy simulation game where you lead one of eight developing countries for twelve years. Each year you pick up to two policies and respond to a random event; stats like economy, welfare, stability and corruption shift, and an ending is decided by your choices. Similar to political strategy games like Democracy or Suzerain.">
+<meta name="claude:search" content="A turn-based policy simulation game where you lead one of eight developing countries for twelve years. Pick a country from a glossy chapter-style menu, then govern on an isometric island map where each islet is a policy area; zoom in to see citizens walking and voicing opinions. Similar to political strategy games like Democracy or Suzerain.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Russo+One&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --paper:#f4efe4; --ink:#1f1d1a; --muted:#6d665a; --line:#d8cfbd;
-    --accent:#b4432c; --good:#2f7d4f; --bad:#b4432c; --card:#fffaf0;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--ink);
-    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.55}
-  h1,h2,h3{font-family:"Noto Serif TC","Songti TC",serif;margin:.2em 0}
-  button{font:inherit;cursor:pointer}
-  .wrap{max-width:1100px;margin:0 auto;padding:16px}
-  header.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double var(--ink);padding-bottom:8px;margin-bottom:16px;flex-wrap:wrap;gap:8px}
-  header.top h1{font-size:1.6rem}
-  .sub{color:var(--muted);font-size:.9rem}
-  .grid{display:grid;gap:12px}
-  .countries{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
-  .c-card{display:flex;flex-direction:column;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;text-align:left;transition:transform .1s,border-color .1s}
-  .c-card:hover{transform:translateY(-2px);border-color:var(--ink)}
-  .c-card .flag{font-size:2rem}
-  .tag{display:inline-block;font-size:.75rem;border:1px solid var(--line);border-radius:99px;padding:0 8px;margin:2px 4px 2px 0;color:var(--muted)}
-  .layout{display:grid;grid-template-columns:300px 1fr;gap:16px}
-  @media (max-width:800px){.layout{grid-template-columns:1fr}}
-  .panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px}
-  .stat{margin:6px 0}
-  .stat .lbl{display:flex;justify-content:space-between;font-size:.9rem}
-  .bar{height:8px;background:#e8e0cf;border-radius:4px;overflow:hidden}
-  .bar>i{display:block;height:100%;background:var(--ink);transition:width .4s}
-  .bar.low>i{background:var(--bad)} .bar.high>i{background:var(--good)}
-  .delta{font-size:.75rem;margin-left:4px}
-  .delta.p{color:var(--good)} .delta.n{color:var(--bad)}
-  .money{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-  .money div{flex:1;min-width:80px;border:1px solid var(--line);border-radius:4px;padding:6px;text-align:center;background:#fff}
-  .money b{display:block;font-size:1.2rem}
-  .cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-  .cats button{border:1px solid var(--ink);background:transparent;border-radius:99px;padding:3px 12px}
-  .cats button.on{background:var(--ink);color:var(--paper)}
-  .policies{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
-  .p-card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:10px;text-align:left;position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start}
-  .p-card.sel{border:2px solid var(--accent);background:#fff3ee}
-  .p-card.dis{opacity:.45}
-  .p-card h4{margin:0 0 4px;font-size:1rem;padding-right:48px}
-  .p-card .cost{position:absolute;top:8px;right:10px;font-weight:700;color:var(--accent)}
-  .p-card p{margin:4px 0;font-size:.85rem;color:var(--muted)}
-  .eff{font-size:.8rem}
-  .eff span{margin-right:6px;white-space:nowrap}
-  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
-  .btn{border:2px solid var(--ink);background:var(--ink);color:var(--paper);padding:8px 18px;border-radius:4px;font-weight:700}
-  .btn.ghost{background:transparent;color:var(--ink)}
-  .btn:disabled{opacity:.4;cursor:not-allowed}
-  .log{max-height:260px;overflow:auto;font-size:.85rem;border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
-  .log div{padding:3px 0;border-bottom:1px dotted var(--line)}
-  .log .y{font-weight:700;color:var(--accent)}
-  .modal-bg{position:fixed;inset:0;background:rgba(20,18,15,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
-  .modal{background:var(--paper);max-width:560px;width:100%;border-radius:6px;padding:20px;border:2px solid var(--ink);max-height:90vh;overflow:auto}
-  .modal .kicker{font-size:.8rem;letter-spacing:.15em;color:var(--accent);font-weight:700}
-  .choice{display:block;width:100%;text-align:left;border:1px solid var(--ink);background:#fff;border-radius:4px;padding:10px;margin:8px 0}
-  .choice:hover{background:#fff3ee}
-  .choice small{display:block;color:var(--muted)}
-  svg.chart{width:100%;height:200px;background:#fff;border:1px solid var(--line);border-radius:4px}
-  .legend span{font-size:.8rem;margin-right:10px}
-  .ending h2{font-size:1.8rem}
-  .pending{font-size:.8rem;color:var(--muted)}
-  .hint{font-size:.85rem;color:var(--muted)}
+/*
+VOICE: 輕鬆、像手遊，但政策內容認真
+IDEA: 選單像戀愛手遊的章節選擇；主畫面像「政策島」等角地圖
+PICTURE: 可縮放的群島，每座島一個政策領域，市民在上面走、講話
+COLOUR and TYPE: 選單金粉漸層；地圖海藍＋奶油色島；Noto Sans TC＋Russo One 數字
+LAYOUT: 地圖滿版，上方 HUD、下方政策托盤、側邊抽屜
+*/
+:root{color-scheme:light;--ink:#2e2a24;--muted:#7a7164;--sea:#63b6c4;--cream:#fffdf6;--orange:#e0703a;--good:#2f8a55;--bad:#c4472f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);background:#b89a62}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hidden{display:none!important}
+
+/* ---------- 選單 ---------- */
+#menu{position:fixed;inset:0;overflow:auto;padding:clamp(12px,2.5vw,28px);
+  background:radial-gradient(circle at 15% 15%,#ffe7a8 0,transparent 45%),radial-gradient(circle at 85% 85%,#f2a9c0 0,transparent 45%),radial-gradient(circle at 80% 15%,#d9c08a 0,transparent 40%),radial-gradient(circle at 20% 90%,#9db7c9 0,transparent 40%),linear-gradient(135deg,#c9a76b,#b88e7a)}
+.topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:1500px;margin:0 auto 18px}
+.glass{background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.logo{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 8px;border-radius:99px;color:#fff;font-weight:900;font-size:18px;text-shadow:0 1px 3px rgba(80,40,0,.4)}
+.logo i{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#ffcf4a,#ff7aa8,#7a6cff);display:grid;place-items:center;font-style:normal;font-family:"Russo One";font-size:15px}
+.toggle{display:flex;align-items:center;gap:12px;padding:8px 18px;border-radius:99px;color:#fff;font-weight:900;text-shadow:0 1px 3px rgba(80,40,0,.4)}
+.toggle .sw{width:84px;height:34px;border-radius:99px;background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.6);position:relative;padding:0}
+.toggle .sw::after{content:"";position:absolute;top:3px;left:4px;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#ffd3b0);transition:left .25s}
+.toggle .sw.on::after{left:52px;background:radial-gradient(circle at 35% 35%,#fff,#ff9ab8)}
+.toggle span.dim{opacity:.55}
+.pills{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:16px;padding:10px 22px;border-radius:99px;color:#fff;font-weight:900;letter-spacing:.3em;text-shadow:0 1px 3px rgba(80,40,0,.4);min-height:44px}
+.pill::before{content:"";width:34px;height:16px;background:radial-gradient(circle,#ffe08a 1.4px,transparent 1.6px) 0 0/6px 6px}
+.pill::after{content:"›";font-size:26px;line-height:1;letter-spacing:0}
+.stage{max-width:1500px;margin:0 auto;border-radius:30px;padding:clamp(14px,2.5vw,36px);display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:0;align-items:center;position:relative}
+.chapters{display:flex;flex-direction:column;gap:12px;position:relative;z-index:2;padding:6px 0}
+.chap{display:grid;grid-template-columns:64px 1fr;align-items:center;background:none;border:0;padding:0;text-align:left;transition:transform .25s}
+.chap.on{transform:translateX(min(70px,5vw))}
+.badge{width:64px;height:64px;border-radius:50%;background:#fff;border:3px solid #fff;box-shadow:0 3px 10px rgba(120,60,0,.35);display:grid;place-items:center;font-size:32px;position:relative;z-index:2}
+.ban{margin-left:-14px;position:relative}
+.ban .top{display:flex;align-items:baseline;gap:12px;padding:6px 40px 4px 24px;clip-path:polygon(0 0,100% 0,90% 100%,0 100%);background:linear-gradient(90deg,#f6a949,#fbe39a 45%,#fff6d4)}
+.ban .num{font-family:"Russo One";font-size:30px;line-height:1;color:#fff;-webkit-text-stroke:1.5px #e8893a;font-style:italic}
+.ban .nm{font-weight:900;color:#5b3714;font-size:18px;white-space:nowrap}
+.ban .strip{margin-top:2px;width:88%;padding:1px 0 1px 26px;clip-path:polygon(0 0,100% 0,96% 100%,0 100%);background:linear-gradient(90deg,#f6a949,#8fa6f2);color:#fff;font-size:11px;letter-spacing:.9em;font-family:"Russo One";white-space:nowrap;overflow:hidden}
+.chap.on .ban .strip{background:linear-gradient(90deg,#f39bb5,#a77df0)}
+.chap.on .badge{box-shadow:0 0 0 4px #ffcf4a,0 4px 14px rgba(120,60,0,.4)}
+.preview{position:relative;margin-left:-40px;border-radius:20px;padding:6px;background:linear-gradient(90deg,#fff1b8,#ffc2d6,#bcd8ff,#fff1b8);box-shadow:0 10px 40px rgba(90,50,10,.3)}
+.preview .inner{position:relative;border-radius:15px;overflow:hidden;aspect-ratio:16/9;background:#fff}
+.preview svg{position:absolute;inset:0;width:100%;height:100%}
+.subtitle{position:absolute;left:0;right:0;bottom:7%;text-align:center;color:#fff;font-weight:900;font-size:clamp(16px,2.2vw,30px);padding:0 8%;text-shadow:0 2px 6px rgba(0,0,0,.6),0 0 2px rgba(0,0,0,.7);text-wrap:balance}
+.pinfo{position:absolute;left:14px;top:14px;border-radius:14px;padding:10px 14px;color:#fff;width:min(270px,46%);text-shadow:0 1px 2px rgba(0,0,0,.35);background:rgba(40,25,10,.28);border:1px solid rgba(255,255,255,.4);backdrop-filter:blur(6px)}
+.pinfo h3{margin:0;font-size:22px;line-height:1.1}
+.pinfo p{margin:4px 0 6px;font-size:13px}
+.mini{display:grid;grid-template-columns:2.6em 1fr;gap:2px 6px;align-items:center;font-size:12px}
+.mini i{height:5px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden}
+.mini i b{display:block;height:100%;background:#fff}
+.enter{position:absolute;right:-26px;top:50%;transform:translateY(-50%);border:3px solid #fff;border-radius:99px;padding:14px 30px;background:linear-gradient(90deg,#ffcf4a,#ff7aa8 60%,#7a6cff);color:#fff;font-weight:900;font-size:22px;letter-spacing:.4em;box-shadow:0 6px 20px rgba(120,40,80,.4);z-index:3}
+.enter:hover{filter:brightness(1.08)}
+@media(max-width:820px){
+  .stage{grid-template-columns:1fr;gap:16px}
+  .preview{margin-left:0;order:-1}
+  .enter{right:10px;top:auto;bottom:-22px;transform:none;padding:10px 22px;font-size:18px}
+  .chap.on{transform:translateX(16px)}
+  .pinfo{width:auto;right:14px}
+  .pills{margin-left:0}
+}
+
+/* ---------- 遊戲畫面 ---------- */
+#game{position:fixed;inset:0;background:var(--sea);overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#map:active{cursor:grabbing}
+.isl{cursor:pointer}
+.isl:hover .top{filter:brightness(1.04)}
+#labels,#bubbles{position:absolute;inset:0;pointer-events:none}
+.lbl{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:0;background:var(--cream);border-radius:99px;padding:6px 14px;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 3px 10px rgba(20,60,70,.25);min-height:36px}
+.lbl b{color:var(--orange);margin-right:6px}
+.lbl em{font-style:normal;background:var(--orange);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:6px}
+.lbl.on{outline:3px solid var(--orange)}
+.bub{position:absolute;transform:translate(-50%,calc(-100% - 10px));background:#fff;border-radius:12px;padding:6px 10px;font-size:13px;line-height:1.4;width:max-content;max-width:190px;box-shadow:0 4px 14px rgba(0,0,0,.18);animation:pop .25s ease-out}
+.bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
+.bub small{display:block;color:var(--muted);font-size:11px}
+.bub.angry{background:#ffe9e4}.bub.angry::after{border-top-color:#ffe9e4}
+@keyframes pop{from{opacity:0;transform:translate(-50%,calc(-100% - 2px)) scale(.8)}}
+.hud{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;pointer-events:none}
+.hud>*{pointer-events:auto}
+.card{background:var(--cream);border-radius:14px;box-shadow:0 3px 12px rgba(20,60,70,.22)}
+.hbtn{border:0;background:var(--cream);border-radius:50%;width:44px;height:44px;box-shadow:0 3px 12px rgba(20,60,70,.22);font-size:20px;font-weight:900}
+.title{padding:6px 14px;display:flex;align-items:center;gap:8px}
+.title b{font-size:17px}
+.title span{font-size:12px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:4px 12px;font-size:12px;color:var(--muted);text-align:center;line-height:1.25}
+.chip b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.chip.warn b{color:var(--bad)}
+.hud .right{margin-left:auto;display:flex;gap:8px}
+.tbtn{border:0;padding:0 14px;height:44px;font-weight:700;font-size:14px}
+.zoom{position:absolute;right:12px;bottom:96px;display:flex;flex-direction:column;gap:8px}
+#distDrawer:not(.hidden)~.zoom{right:414px}
+.life{border:1.5px solid #e6dcc6;background:#fff;border-radius:12px;padding:10px 12px;margin:8px 0}
+.life h4{margin:0;font-size:15px}.life h4 span{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.life ol{margin:6px 0 0;padding-left:18px;font-size:13px}.life li{margin:2px 0}.life li b{color:var(--orange);font-weight:700;margin-right:4px}
+.life.dead{background:#f4efe4;color:var(--muted)}
+.hap{height:5px;border-radius:3px;background:#ece3cf;margin-top:4px;overflow:hidden}.hap i{display:block;height:100%;background:#e45c7a}
+.ticker{position:absolute;left:12px;bottom:96px;max-width:min(460px,calc(100% - 90px));padding:8px 14px;font-size:14px}
+.ticker small{color:var(--orange);font-weight:700;margin-right:6px}
+.hint{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:6px 14px;font-size:13px;color:var(--muted);white-space:nowrap}
+.tray{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tray .slots{display:flex;gap:6px;flex:1;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.slot{white-space:nowrap;border:1.5px dashed #cdbf9f;border-radius:10px;padding:4px 10px;font-size:13px;color:var(--muted)}
+.slot.full{border:1.5px solid var(--orange);background:#fff2e8;color:var(--ink);display:flex;gap:6px;align-items:center}
+.slot.full button{border:0;background:none;padding:0 2px;font-size:16px;color:var(--orange)}
+.go{border:0;border-radius:12px;padding:0 18px;height:44px;font-weight:900;color:#fff;background:linear-gradient(90deg,#f08a3e,#e45c7a)}
+.go:disabled{opacity:.4;cursor:not-allowed}
+.ghost{border:1.5px solid #cdbf9f;background:#fff;border-radius:12px;padding:0 14px;height:44px;font-weight:700;font-size:14px}
+.drawer{position:absolute;top:68px;bottom:84px;width:min(390px,calc(100% - 24px));overflow:auto;padding:16px;z-index:4}
+.drawer.r{right:12px}.drawer.l{left:12px}
+.drawer h2{margin:0;font-size:22px;line-height:1.15}
+.drawer h2 b{color:var(--orange);font-family:"Russo One";margin-right:8px}
+.x{float:right;border:0;background:#efe6d2;border-radius:50%;width:36px;height:36px;font-size:18px}
+.mood{font-size:13px;color:var(--muted);margin:4px 0 10px}
+.pc{display:block;width:100%;text-align:left;border:1.5px solid #e6dcc6;background:#fff;border-radius:12px;padding:10px 12px;margin:8px 0;position:relative}
+.pc.sel{border-color:var(--orange);background:#fff2e8}
+.pc.dis{opacity:.45}
+.pc h4{margin:0 52px 2px 0;font-size:15px}
+.pc .cost{position:absolute;right:12px;top:10px;font-weight:900;color:var(--orange);font-variant-numeric:tabular-nums}
+.pc p{margin:2px 0 4px;font-size:13px;color:var(--muted)}
+.eff{font-size:12px;line-height:1.7}
+.eff span{margin-right:8px;white-space:nowrap}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:0 8px;margin:4px 4px 0 0;background:#f2ecdd;color:var(--muted)}
+.tag.g{background:#e3f3e8;color:var(--good)}.tag.b{background:#fbe6e0;color:var(--bad)}
+.stat{margin:6px 0}
+.stat .row{display:flex;justify-content:space-between;font-size:14px}
+.bar{height:7px;border-radius:4px;background:#ece3cf;overflow:hidden}
+.bar i{display:block;height:100%;background:#5d8fa0;transition:width .4s}
+.bar.low i{background:var(--bad)}.bar.high i{background:var(--good)}
+.d{font-size:11px;margin-left:4px}.d.p{color:var(--good)}.d.n{color:var(--bad)}
+.log{font-size:13px;border-top:1px solid #e6dcc6;margin-top:10px;padding-top:6px}
+.log div{padding:3px 0;border-bottom:1px dotted #e6dcc6}
+.log b{color:var(--orange);margin-right:4px}
+svg.chart{width:100%;height:150px;background:#fff;border-radius:8px;border:1px solid #e6dcc6;margin-top:8px}
+.legend{font-size:12px}.legend span{margin-right:8px}
+@media(max-width:700px){
+  .tray .slots{flex-basis:100%}.tray .slots>span:first-child{display:none}.tray .go{flex:1}
+  .drawer{top:auto;bottom:84px;left:8px!important;right:8px!important;width:auto;max-height:58vh;border-radius:18px 18px 14px 14px}
+  .ticker,.zoom{bottom:150px}
+  #distDrawer:not(.hidden)~.zoom{display:none}
+  .chip{padding:3px 8px}.chip b{font-size:15px}
+  .title span{display:none}
+  .hint{top:auto;bottom:205px}
+}
+
+/* ---------- 對話框 ---------- */
+.mbg{position:fixed;inset:0;background:rgba(30,25,20,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal{background:var(--cream);width:min(560px,100%);max-height:90vh;overflow:auto;border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal .k{font-size:13px;font-weight:700;color:var(--orange)}
+.modal h2{margin:2px 0 8px;font-size:26px;line-height:1.15}
+.choice{display:block;width:100%;text-align:left;border:1.5px solid #e0d4ba;background:#fff;border-radius:12px;padding:10px 12px;margin:8px 0}
+.choice:hover{border-color:var(--orange);background:#fff7f0}
+.choice small{display:block;color:var(--muted)}
+.quote{background:#fff;border-left:4px solid var(--orange);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:14px}
+.quote small{color:var(--muted)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gal div{border-radius:10px;padding:8px 10px;background:#fff;border:1.5px solid #e0d4ba;font-weight:700}
+.gal div.lock{color:#bbb;background:#f4efe4}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap" id="app"></div>
+
+<div id="menu">
+  <div class="topbar">
+    <div class="logo glass"><i>GO</i>開發中國家領導人</div>
+    <div class="toggle glass"><span id="tEasy">穩健</span><button class="sw" id="diff" aria-label="切換難度"></button><span id="tHard" class="dim">困難</span></div>
+    <div class="pills">
+      <button class="pill glass" id="bHelp">玩 法</button>
+      <button class="pill glass" id="bGal">結局圖鑑</button>
+    </div>
+  </div>
+  <div class="stage glass">
+    <div class="chapters" id="chapters"></div>
+    <div class="preview" id="preview"></div>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <svg id="map"><g id="world"><g id="static"></g><g id="people"></g><rect id="smog" x="-600" y="-600" width="2800" height="2300" fill="#7d7a70" opacity="0" pointer-events="none"/></g></svg>
+  <div id="labels"></div>
+  <div id="bubbles"></div>
+  <div class="hud" id="hud"></div>
+  <div class="hint card" id="zhint">放大地圖，就能看到市民在說什麼</div>
+  <div class="ticker card" id="ticker"></div>
+  <div class="drawer card l hidden" id="statsDrawer"></div>
+  <div class="drawer card r hidden" id="distDrawer"></div>
+  <div class="drawer card l hidden" id="lifeDrawer"></div>
+  <div class="zoom">
+    <button class="hbtn" id="zin" aria-label="放大">＋</button>
+    <button class="hbtn" id="zout" aria-label="縮小">－</button>
+    <button class="hbtn" id="zfit" aria-label="回到全圖">⤢</button>
+  </div>
+  <div class="tray card" id="tray"></div>
+</div>
+
 <div id="modal"></div>
 
 <script>
+{
 /* ============================================================
-   資料區：指標、國家、政策、事件
+   資料
    ============================================================ */
-const STATS = {
-  eco:  {name:"經濟", desc:"產業、就業、GDP 成長"},
-  life: {name:"民生", desc:"醫療、住房、物價、貧窮"},
-  stab: {name:"穩定", desc:"治安、社會衝突、政權穩固"},
-  edu:  {name:"教育", desc:"人力資本，長期成長的底子"},
-  env:  {name:"環境", desc:"空氣、森林、氣候韌性"},
-  clean:{name:"清廉", desc:"越高代表貪腐越少"},
-  intl: {name:"國際", desc:"外交關係、外資信心"},
-  free: {name:"自由", desc:"言論、新聞、公民社會"},
-};
-const KEYS = Object.keys(STATS);
-const TOTAL_YEARS = 12;
+const STATS={
+  eco:{n:"經濟",d:"產業、就業、GDP 成長"},life:{n:"民生",d:"醫療、住房、物價、貧窮"},
+  stab:{n:"穩定",d:"治安、社會衝突、政權穩固"},edu:{n:"教育",d:"人力資本，長期成長的底子"},
+  env:{n:"環境",d:"空氣、森林、氣候韌性"},clean:{n:"清廉",d:"越高代表貪腐越少"},
+  intl:{n:"國際",d:"外交關係、外資信心"},free:{n:"自由",d:"言論、新聞、公民社會"}};
+const KEYS=Object.keys(STATS);
+const YEARS=12;
 
-const COUNTRIES = [
-  {id:"vn", flag:"🇻🇳", name:"越南", regime:"一黨制",
-   blurb:"製造業正在接住從中國移出的工廠，但體制緊、空污重。",
-   start:{eco:50,life:45,stab:70,edu:55,env:35,clean:35,intl:55,free:20}, money:40, debt:40,
-   mods:{manufacturing:1.5, democracy:0.7}, tags:["製造業潛力","一黨制","人口紅利"]},
-  {id:"id", flag:"🇮🇩", name:"印尼", regime:"民主",
-   blurb:"一萬七千個島、鎳礦大國、首都正在搬家。",
-   start:{eco:52,life:48,stab:58,edu:45,env:35,clean:38,intl:55,free:55}, money:45, debt:45,
-   mods:{resource:1.4, infra:0.8}, tags:["鎳礦","群島","民主"]},
-  {id:"ng", flag:"🇳🇬", name:"奈及利亞", regime:"民主",
-   blurb:"非洲人口最多，石油很多，但錢常常不見。",
-   start:{eco:42,life:30,stab:35,edu:35,env:35,clean:20,intl:45,free:45}, money:35, debt:60,
-   mods:{resource:1.6, governance:0.8}, tags:["石油","年輕人口","安全問題"]},
-  {id:"ke", flag:"🇰🇪", name:"肯亞", regime:"民主",
-   blurb:"東非科技樞紐，行動支付很強，但債務壓力大。",
-   start:{eco:45,life:38,stab:50,edu:48,env:50,clean:32,intl:55,free:52}, money:30, debt:70,
-   mods:{tech:1.5, tourism:1.3}, tags:["行動支付","觀光","高負債"]},
-  {id:"bd", flag:"🇧🇩", name:"孟加拉", regime:"混合",
-   blurb:"成衣出口大國，人口超密集，最怕淹水。",
-   start:{eco:46,life:35,stab:45,edu:40,env:30,clean:28,intl:48,free:35}, money:30, debt:40,
-   mods:{manufacturing:1.3, climate:1.5}, tags:["成衣業","氣候脆弱","人口密集"]},
-  {id:"ph", flag:"🇵🇭", name:"菲律賓", regime:"民主",
-   blurb:"英文好、海外移工多、颱風也多，政治家族勢力很大。",
-   start:{eco:48,life:42,stab:50,edu:52,env:42,clean:30,intl:55,free:55}, money:35, debt:50,
-   mods:{services:1.5, climate:1.3}, tags:["服務外包","海外移工","颱風"]},
-  {id:"eg", flag:"🇪🇬", name:"埃及", regime:"威權",
-   blurb:"握有蘇伊士運河，但麵包價格一漲就可能出事。",
-   start:{eco:45,life:38,stab:55,edu:42,env:40,clean:30,intl:58,free:20}, money:35, debt:80,
-   mods:{tourism:1.4, subsidy:1.3}, tags:["運河收入","糧食進口","威權"]},
-  {id:"bo", flag:"🇧🇴", name:"玻利維亞", regime:"民主",
-   blurb:"鋰三角的一角，原住民人口多，左右派對立明顯。",
-   start:{eco:40,life:42,stab:45,edu:50,env:60,clean:35,intl:42,free:55}, money:30, debt:55,
-   mods:{resource:1.5, agri:1.2}, tags:["鋰礦","內陸國","政治對立"]},
+const COUNTRIES=[
+ {id:"vn",flag:"🇻🇳",name:"越南",en:"VIETNAM",regime:"一黨制",blurb:"製造業正在接住從中國移出的工廠，但體制緊、空污重。",
+  quote:"工廠一直蓋，我們的薪水什麼時候會漲？",sky:["#ffd9a0","#f5a27c"],kinds:["factory","farm","port","road"],
+  start:{eco:50,life:45,stab:70,edu:55,env:35,clean:35,intl:55,free:20},money:40,debt:40,mods:{manufacturing:1.5,democracy:.7}},
+ {id:"id",flag:"🇮🇩",name:"印尼",en:"INDONESIA",regime:"民主",blurb:"一萬七千個島、鎳礦大國、首都正在搬家。",
+  quote:"新首都蓋在森林裡，那些紅毛猩猩要住哪？",sky:["#ffe3b0","#f0ae86"],kinds:["port","palace","green","farm"],
+  start:{eco:52,life:48,stab:58,edu:45,env:35,clean:38,intl:55,free:55},money:45,debt:45,mods:{resource:1.4,infra:.8}},
+ {id:"ng",flag:"🇳🇬",name:"奈及利亞",en:"NIGERIA",regime:"民主",blurb:"非洲人口最多，石油很多，但錢常常不見。",
+  quote:"我們是產油國，為什麼加油站常常沒油？",sky:["#ffd08a","#e58b5a"],kinds:["factory","road","farm","port"],
+  start:{eco:42,life:30,stab:35,edu:35,env:35,clean:20,intl:45,free:45},money:35,debt:60,mods:{resource:1.6,governance:.8}},
+ {id:"ke",flag:"🇰🇪",name:"肯亞",en:"KENYA",regime:"民主",blurb:"東非科技樞紐，行動支付很強，但債務壓力大。",
+  quote:"我用手機付房租、繳學費，連買菜也是。",sky:["#ffe6a6","#eea566"],kinds:["road","culture","farm","green"],
+  start:{eco:45,life:38,stab:50,edu:48,env:50,clean:32,intl:55,free:52},money:30,debt:70,mods:{tech:1.5,tourism:1.3}},
+ {id:"bd",flag:"🇧🇩",name:"孟加拉",en:"BANGLADESH",regime:"混合",blurb:"成衣出口大國，人口超密集，最怕淹水。",
+  quote:"我縫的一件衣服，在歐洲賣的價錢是我半個月薪水。",sky:["#d9ecff","#a3c4e6"],kinds:["factory","farm","port","school"],
+  start:{eco:46,life:35,stab:45,edu:40,env:30,clean:28,intl:48,free:35},money:30,debt:40,mods:{manufacturing:1.3,climate:1.5}},
+ {id:"ph",flag:"🇵🇭",name:"菲律賓",en:"PHILIPPINES",regime:"民主",blurb:"英文好、海外移工多、颱風也多，政治家族勢力很大。",
+  quote:"我媽在杜拜當看護，十年才回家三次。",sky:["#c4eaff","#8ccbe6"],kinds:["culture","road","port","hospital"],
+  start:{eco:48,life:42,stab:50,edu:52,env:42,clean:30,intl:55,free:55},money:35,debt:50,mods:{services:1.5,climate:1.3}},
+ {id:"eg",flag:"🇪🇬",name:"埃及",en:"EGYPT",regime:"威權",blurb:"握有蘇伊士運河，但麵包價格一漲就可能出事。",
+  quote:"麵包再漲，大家就會上街了。",sky:["#ffe2a8","#f2bd6c"],kinds:["palace","culture","port","farm"],
+  start:{eco:45,life:38,stab:55,edu:42,env:40,clean:30,intl:58,free:20},money:35,debt:80,mods:{tourism:1.4,subsidy:1.3}},
+ {id:"bo",flag:"🇧🇴",name:"玻利維亞",en:"BOLIVIA",regime:"民主",blurb:"鋰三角的一角，原住民人口多，左右派對立明顯。",
+  quote:"鋰礦是我們的，不是外國公司的。",sky:["#e6dfff","#b4aae8"],kinds:["green","farm","culture","palace"],
+  start:{eco:40,life:42,stab:45,edu:50,env:60,clean:35,intl:42,free:55},money:30,debt:55,mods:{resource:1.5,agri:1.2}},
 ];
 
-/* 政策：eff 立即效果、later 幾年後才出現的效果、tag 會被國家特性放大或縮小 */
-const POLICIES = [
-  // 經濟
-  {id:"sez", cat:"經濟", name:"設立經濟特區", cost:20, tag:"manufacturing",
-   desc:"減稅招外資工廠進駐。",
-   eff:{eco:6,intl:3,env:-3,clean:-2}, later:{in:2, eff:{eco:5,life:3}}},
-  {id:"mine", cat:"經濟", name:"擴大礦產開採", cost:15, tag:"resource",
-   desc:"挖快一點，錢來得快，但也容易被拿走。",
-   eff:{eco:7,env:-6,clean:-3}, income:6},
-  {id:"nationalize", cat:"經濟", name:"資源國有化", cost:10, tag:"resource",
-   desc:"把外國礦商的股份收回國家手中。",
-   eff:{life:4,intl:-8,stab:3,clean:-2}, income:8},
-  {id:"downstream", cat:"經濟", name:"禁止原料出口、逼產業下游化", cost:20, tag:"resource",
-   desc:"像印尼禁鎳礦出口那樣，逼外資來蓋冶煉廠。",
-   eff:{eco:-3,intl:-4}, later:{in:2, eff:{eco:9,edu:2}}},
-  {id:"tourism", cat:"經濟", name:"觀光大推廣", cost:12, tag:"tourism",
-   desc:"簽證放寬＋國際行銷。",
-   eff:{eco:4,intl:3,env:-2}, income:3},
-  {id:"digital", cat:"經濟", name:"數位經濟與新創扶植", cost:18, tag:"tech",
-   desc:"行動支付、網路基礎建設、新創補助。",
-   eff:{eco:3,free:2}, later:{in:2, eff:{eco:6,edu:3}}},
-  {id:"bpo", cat:"經濟", name:"服務外包與客服中心產業", cost:12, tag:"services",
-   desc:"用語言優勢接國際服務訂單。",
-   eff:{eco:5,life:2}},
-  {id:"agri", cat:"經濟", name:"農業現代化", cost:14, tag:"agri",
-   desc:"灌溉、種子、農民合作社。",
-   eff:{life:4,stab:3,eco:2,env:-1}},
-  {id:"austerity", cat:"經濟", name:"財政緊縮", cost:0,
-   desc:"砍預算還債，國際很滿意，人民很不爽。",
-   eff:{life:-7,stab:-5,intl:5}, income:4, debtChange:-20},
-  // 社會
-  {id:"school", cat:"社會", name:"免費基礎教育", cost:20,
-   desc:"短期花錢，要好幾年才看得到成果。",
-   eff:{life:3,edu:4}, later:{in:3, eff:{edu:8,eco:5}}},
-  {id:"health", cat:"社會", name:"全民基本醫療", cost:22,
-   desc:"讓窮人也看得起病。",
-   eff:{life:9,stab:3}},
-  {id:"cash", cat:"社會", name:"有條件現金補助", cost:15,
-   desc:"小孩去上學、打疫苗就發錢給家庭。",
-   eff:{life:6,edu:2,stab:2}},
-  {id:"subsidy", cat:"社會", name:"燃料與糧食補貼", cost:18, tag:"subsidy",
-   desc:"物價穩了，但國庫很痛。",
-   eff:{life:6,stab:5,env:-2}, upkeep:4},
-  {id:"housing", cat:"社會", name:"都市貧民窟改建", cost:20,
-   desc:"蓋國宅、接水電，也可能變成強拆。",
-   eff:{life:7,stab:-2,eco:2}},
-  {id:"women", cat:"社會", name:"女性就業與教育計畫", cost:12,
-   desc:"讓一半的人口真正進入勞動市場。",
-   eff:{edu:3,free:3}, later:{in:2, eff:{eco:5,life:3}}},
-  // 治理
-  {id:"anticorr", cat:"治理", name:"成立獨立肅貪機構", cost:15, tag:"governance",
-   desc:"會抓到自己人，政壇會震盪。",
-   eff:{clean:12,stab:-4,intl:3}},
-  {id:"purge", cat:"治理", name:"以打貪為名清洗政敵", cost:8,
-   desc:"看起來在打貪，其實是在集權。",
-   eff:{clean:3,stab:5,free:-10,intl:-3}},
-  {id:"police", cat:"治理", name:"強化警察與軍隊", cost:15,
-   desc:"治安變好，但權力也變大。",
-   eff:{stab:9,free:-5,life:1}},
-  {id:"press", cat:"治理", name:"新聞與網路管制", cost:5,
-   desc:"批評聲音小了，問題沒有不見。",
-   eff:{stab:6,free:-12,intl:-4,clean:-3}},
-  {id:"decentral", cat:"治理", name:"地方分權改革", cost:12, tag:"democracy",
-   desc:"把預算和權力下放給地方。",
-   eff:{free:6,life:3,stab:-2}, later:{in:2, eff:{clean:4,stab:4}}},
-  {id:"egov", cat:"治理", name:"數位政府與電子採購", cost:16, tag:"tech",
-   desc:"流程上網，紅包少一點。",
-   eff:{clean:7,eco:2,edu:1}},
-  // 外交
-  {id:"china", cat:"外交", name:"加入大國基建貸款計畫", cost:0, tag:"infra",
-   desc:"中國借錢幫你蓋港口鐵路，條件你懂的。",
-   eff:{eco:7,intl:-2,clean:-3,env:-3}, debtChange:35},
-  {id:"west", cat:"外交", name:"爭取西方發展援助", cost:5,
-   desc:"錢會來，但會附帶人權與治理條件。",
-   eff:{intl:7,free:3,clean:3}, income:5},
-  {id:"fta", cat:"外交", name:"簽署區域自由貿易協定", cost:10,
-   desc:"出口變容易，本地小農壓力變大。",
-   eff:{eco:6,intl:6,life:-2,stab:-2}},
-  {id:"remit", cat:"外交", name:"海外勞工保護與匯款優惠", cost:8, tag:"services",
-   desc:"讓移工寄錢回家更便宜。",
-   eff:{life:5,intl:3}, income:3},
-  // 環境與基建
-  {id:"infra", cat:"建設", name:"國家基礎建設計畫", cost:30, tag:"infra",
-   desc:"公路、港口、電網，大工程大預算。",
-   eff:{eco:4,env:-4,clean:-3}, later:{in:2, eff:{eco:8,life:4}}},
-  {id:"green", cat:"建設", name:"太陽能與綠能轉型", cost:22,
-   desc:"擺脫燃煤，吸引綠色投資。",
-   eff:{env:9,intl:4,eco:-1}, later:{in:2, eff:{eco:3}}},
-  {id:"forest", cat:"建設", name:"森林保護與碳權交易", cost:10,
-   desc:"保護雨林，把碳權賣給有錢國家。",
-   eff:{env:8,eco:-2,intl:3}, income:3},
-  {id:"flood", cat:"建設", name:"防洪與氣候調適工程", cost:20, tag:"climate",
-   desc:"平常看不出效果，淹水時就知道。",
-   eff:{env:3,life:3,stab:2}, shield:"disaster"},
-  {id:"coal", cat:"建設", name:"興建燃煤電廠", cost:15,
-   desc:"電便宜又穩，空氣就別管了。",
-   eff:{eco:6,env:-10,intl:-2}},
+/* 九座政策島 */
+const DISTRICTS=[
+ {id:"gov",n:"01",name:"總統府",short:"治理",cat:"治理",x:800,y:520,R:180,kind:"palace",roles:["公務員","記者","律師"],
+  lines:["總統府前面每天都有人在排隊陳情。","我在部會上班，最近公文多到爆。","國會又吵架了，新聞都在播。"]},
+ {id:"eco",n:"02",name:"經濟特區",short:"經濟",cat:"經濟",x:520,y:320,R:150,kind:"factory",roles:["工廠女工","工程師","小老闆"],
+  lines:["加班費有給就好啦。","老闆說訂單變多了，可能要再招人。","隔壁工廠聽說要搬去別的國家。"]},
+ {id:"edu",n:"03",name:"學校與大學",short:"教育",cat:"教育",x:800,y:220,R:150,kind:"school",roles:["大學生","國小老師","高中生"],
+  lines:["期末考快到了，宿舍又停電。","教室冷氣壞了半年都沒人修。","畢業之後不知道要做什麼。"]},
+ {id:"soc",n:"04",name:"醫療與社福",short:"社福",cat:"社福",x:1080,y:320,R:150,kind:"hospital",roles:["護理師","年輕媽媽","退休阿伯"],
+  lines:["急診室走廊上躺滿病人。","我們護理師一個人要顧二十床。","奶粉又漲價了。"]},
+ {id:"dip",n:"05",name:"港口與外交",short:"外交",cat:"外交",x:1280,y:530,R:150,kind:"port",roles:["碼頭工人","外商主管","海關人員"],
+  lines:["貨櫃比去年多很多。","外國船員說我們港口效率很差。","大使館前面又在排簽證。"]},
+ {id:"inf",n:"06",name:"交通建設",short:"建設",cat:"建設",x:1080,y:740,R:150,kind:"road",roles:["計程車司機","外送員","工地師傅"],
+  lines:["塞車塞到懷疑人生。","外送一單才賺一點點。","這條路挖了三年還沒好。"]},
+ {id:"env",n:"07",name:"綠能與環境",short:"環境",cat:"環境",x:800,y:830,R:150,kind:"green",roles:["環保志工","漁民","太陽能技師"],
+  lines:["今天海邊又撿到一堆塑膠袋。","風車轉起來還滿好看的。","最近魚越來越難抓。"]},
+ {id:"agr",n:"08",name:"農村",short:"農業",cat:"農業",x:520,y:740,R:150,kind:"farm",roles:["稻農","種菜阿嬤","牧羊人"],
+  lines:["肥料又漲價了。","今年雨下得剛好，收成應該不錯。","年輕人都跑去城市了，田沒人種。"]},
+ {id:"cul",n:"09",name:"文化與觀光",short:"文化",cat:"文化",x:320,y:530,R:150,kind:"culture",roles:["小吃攤老闆","導遊","街頭藝人"],
+  lines:["觀光客變多，生意好很多。","夜市週末人擠人。","老廟要整修，大家在募款。"]},
 ];
 
-/* 事件：cond 決定能不能抽到；choices 每個選項的後果 */
-const EVENTS = [
-  {id:"flood", title:"世紀大洪水", tag:"disaster",
-   text:"連日暴雨，數十萬人無家可歸。媒體每天都在播淹水畫面。",
-   choices:[
-    {t:"全力救災，動用國庫", eff:{life:3,stab:4}, money:-20},
-    {t:"請求國際援助", eff:{intl:3,stab:1,life:1}, money:-5},
-    {t:"低調處理，讓地方政府自己扛", eff:{life:-8,stab:-7}},
-   ]},
-  {id:"oil", title:"國際油價暴漲",
-   text:"油價一個月內漲了 40%，計程車和機車族開始罵了。",
-   choices:[
-    {t:"加碼燃料補貼", eff:{stab:4,life:3}, money:-18},
-    {t:"讓價格反映市場", eff:{stab:-8,life:-5,intl:2}},
-    {t:"趁機推大眾運輸和電動機車", eff:{env:4,stab:-3}, money:-10, later:{in:2,eff:{life:3,eco:2}}},
-   ]},
-  {id:"protest", title:"大學生上街抗議", cond:s=>s.free<60||s.clean<40,
-   text:"學生在首都廣場靜坐，要求打擊貪腐、擴大言論自由。",
-   choices:[
-    {t:"派人對話，承諾改革", eff:{free:5,clean:3,stab:-2}},
-    {t:"派鎮暴警察清場", eff:{stab:4,free:-8,intl:-6,life:-2}},
-    {t:"不理他們，等他們累", eff:{stab:-5}},
-   ]},
-  {id:"investor", title:"跨國電子大廠想來設廠",
-   text:"一家全球電子大廠想在你國家蓋工廠，但要求十年免稅外加便宜土地。",
-   choices:[
-    {t:"答應全部條件", eff:{eco:7,intl:3,clean:-2,env:-2}, money:-5},
-    {t:"談判：要求技術移轉與在地供應鏈", eff:{eco:4,edu:3}, chance:{p:0.6, fail:{eco:-1,intl:-2}, failText:"對方覺得太麻煩，跑去隔壁國家了。"}},
-    {t:"拒絕，保護本土企業", eff:{stab:2,intl:-3}},
-   ]},
-  {id:"scandal", title:"部長收賄醜聞", cond:s=>s.clean<55,
-   text:"調查記者揭露你的基建部長收了承包商好幾百萬美元。",
-   choices:[
-    {t:"立刻撤職並移送法辦", eff:{clean:6,stab:-3,intl:2}},
-    {t:"說是假新聞，力挺部長", eff:{clean:-6,free:-3,stab:1}},
-    {t:"查那個記者", eff:{clean:-4,free:-8,intl:-4}},
-   ]},
-  {id:"pandemic", title:"傳染病爆發",
-   text:"一種新型傳染病開始在城市擴散，醫院快滿了。",
-   choices:[
-    {t:"封城加上發放補助", eff:{life:2,eco:-6,stab:2}, money:-15},
-    {t:"不封城，保經濟", eff:{life:-8,eco:1,stab:-3}},
-    {t:"接受國際疫苗與醫療援助", eff:{life:3,intl:3}, money:-5},
-   ]},
-  {id:"coup", title:"軍方將領不滿", cond:s=>s.stab<45,
-   text:"有傳言說幾位將領私下聚會，對你的領導很不滿。",
-   choices:[
-    {t:"加薪收買軍方", eff:{stab:5,clean:-3}, money:-12},
-    {t:"撤換可疑將領", eff:{stab:-4,free:-2}, chance:{p:0.7, fail:{stab:-12}, failText:"撤換消息走漏，軍營爆發小規模叛變。"}},
-    {t:"公開呼籲軍隊保持中立", eff:{free:3,intl:2,stab:-2}},
-   ]},
-  {id:"brain", title:"人才大量出走", cond:s=>s.edu>50,
-   text:"醫生和工程師一批批跑去國外工作，國內醫院開始缺人。",
-   choices:[
-    {t:"提高公部門薪資留人", eff:{edu:2,life:3}, money:-12},
-    {t:"順勢而為，鼓勵匯款回國", eff:{edu:-4,life:3}, income:3},
-    {t:"限制專業人才出境", eff:{free:-6,edu:1,intl:-2}},
-   ]},
-  {id:"debtcrisis", title:"國際貨幣基金找上門", cond:(s,g)=>g.debt>110,
-   text:"債務太高，國際信評被降級。IMF 願意紓困，但要你砍補貼、改革稅制。",
-   choices:[
-    {t:"接受 IMF 方案", eff:{life:-6,stab:-5,intl:6}, debtChange:-40, money:15},
-    {t:"拒絕，自己想辦法", eff:{intl:-6,eco:-5,stab:-2}},
-    {t:"找大國借新錢還舊債", eff:{intl:-2,clean:-2}, debtChange:20, money:20},
-   ]},
-  {id:"election", title:"反對派領袖人氣飆升", cond:(s,g)=>g.country.regime!=="一黨制"&&g.country.regime!=="威權",
-   text:"一位魅力型反對派領袖民調逼近你，他的支持者越來越激動。",
-   choices:[
-    {t:"正面辯論，拿政績說話", eff:{free:3}, chance:{p:0.5, ok:{stab:3}, fail:{stab:-4}, okText:"辯論表現亮眼，民調回穩。", failText:"辯論被打爆，網路上全是迷因。"}},
-    {t:"挖他的黑資料", eff:{clean:-3,stab:2,free:-2}},
-    {t:"用司法手段讓他不能參選", eff:{stab:-2,free:-12,intl:-7}},
-   ]},
-  {id:"drought", title:"嚴重乾旱", tag:"disaster",
-   text:"今年雨季沒來，農作物大量歉收，糧價上漲。",
-   choices:[
-    {t:"緊急進口糧食", eff:{life:2,stab:2}, money:-15},
-    {t:"禁止糧食出口", eff:{life:1,intl:-3,eco:-2}},
-    {t:"相信市場", eff:{life:-7,stab:-6}},
-   ]},
-  {id:"china_port", title:"大國想租你的港口",
-   text:"某大國提議用高價長期租借你的戰略港口 99 年。",
-   choices:[
-    {t:"答應，現金入袋", eff:{intl:-5,stab:-3,free:-1}, money:25},
-    {t:"拒絕，維持中立", eff:{intl:3,stab:1}},
-    {t:"拿這個去跟另一個大國談條件", eff:{intl:5}, chance:{p:0.5, ok:{eco:4}, fail:{intl:-6}, okText:"兩邊都想拉攏你，投資進來了。", failText:"兩邊都覺得你不可靠。"}},
-   ]},
-  {id:"boom", title:"出口大爆發", cond:s=>s.eco>55,
-   text:"全球需求回溫，你們的出口訂單接不完。",
-   choices:[
-    {t:"多出來的錢存進主權基金", eff:{intl:2,stab:1}, money:10, debtChange:-10},
-    {t:"全部拿去加薪和發紅包", eff:{life:6,stab:3}, money:0},
-    {t:"投資職業訓練", eff:{edu:5,eco:2}, money:-5},
-   ]},
-  {id:"refugee", title:"鄰國內戰，難民湧入",
-   text:"數十萬難民越過邊境，國際組織希望你收容。",
-   choices:[
-    {t:"人道收容，換取國際援助", eff:{intl:7,stab:-3,life:-2}, money:5},
-    {t:"關閉邊境", eff:{intl:-5,stab:2}},
-    {t:"讓他們留下來工作", eff:{eco:2,stab:-4,intl:3}},
-   ]},
-  {id:"pollution", title:"首都空污爆表", cond:s=>s.env<40,
-   text:"首都 PM2.5 連續兩週紫爆，學校停課，國際媒體大幅報導。",
-   choices:[
-    {t:"強制工廠減產", eff:{env:6,eco:-4,life:2}},
-    {t:"推出空氣清淨機補貼", eff:{life:2,stab:1}, money:-8},
-    {t:"說是境外污染", eff:{intl:-3,free:-2}},
-   ]},
-  {id:"strike", title:"工廠工人大罷工", cond:s=>s.eco>45,
-   text:"成衣與電子工廠的工人要求提高最低工資。",
-   choices:[
-    {t:"提高最低工資 20%", eff:{life:6,eco:-3,stab:2}},
-    {t:"調停，小幅調漲", eff:{life:2,stab:1}},
-    {t:"宣布罷工違法", eff:{stab:-3,free:-6,intl:-3,eco:2}},
-   ]},
-  // 國家特有事件
-  {id:"vn_ftz", only:"vn", title:"美國想把供應鏈移到你這",
-   text:"美商希望在北部建大型半導體封測廠，但要求勞工權益改善。",
-   choices:[
-    {t:"答應並開放獨立工會", eff:{eco:8,free:6,stab:-3,intl:5}},
-    {t:"只要投資，不要工會", eff:{eco:4,intl:-1}},
-   ]},
-  {id:"id_capital", only:"id", title:"新首都計畫要不要繼續？",
-   text:"婆羅洲的新首都已花了大筆預算，但進度落後、投資人觀望。",
-   choices:[
-    {t:"全力完成", eff:{eco:3,env:-6,stab:2}, money:-20},
-    {t:"縮小規模", eff:{intl:1,stab:-1}, money:-5},
-    {t:"喊停，錢拿去做民生", eff:{life:5,intl:-3,stab:-2}},
-   ]},
-  {id:"ng_delta", only:"ng", title:"尼日河三角洲武裝團體破壞油管",
-   text:"武裝團體炸油管，要求石油收入分給當地社區。",
-   choices:[
-    {t:"談判並設立社區分潤基金", eff:{stab:6,life:3,clean:2}, money:-10},
-    {t:"派軍隊鎮壓", eff:{stab:2,free:-5,intl:-3}, chance:{p:0.5, fail:{stab:-8,eco:-4}, failText:"鎮壓失敗，油管又被炸了好幾條。"}},
-   ]},
-  {id:"ke_mpesa", only:"ke", title:"行動支付走向全非洲",
-   text:"國內行動支付公司想擴張到整個非洲，需要政府背書。",
-   choices:[
-    {t:"全力支持，定位成非洲金融科技中心", eff:{eco:6,intl:5,edu:2}, money:-8},
-    {t:"先對它課重稅", eff:{eco:-2}, money:12},
-  ]},
-  {id:"bd_garment", only:"bd", title:"成衣工廠大樓倒塌",
-   text:"一棟違建成衣廠倒塌，上千名工人死傷，國際品牌威脅撤單。",
-   choices:[
-    {t:"全面工安檢查，關閉違規工廠", eff:{life:4,eco:-4,clean:4,intl:5}},
-    {t:"懲罰業主就好，快速復工", eff:{eco:1,intl:-6,stab:-3}},
-  ]},
-  {id:"ph_drug", only:"ph", title:"毒品戰爭的誘惑",
-   text:"毒品問題嚴重，有人建議學某些強人「直接開槍」。",
-   choices:[
-    {t:"強硬掃毒，不管人權", eff:{stab:5,free:-12,intl:-8,clean:-3}},
-    {t:"戒毒治療加社區警政", eff:{life:3,stab:2,free:1}, money:-10},
-  ]},
-  {id:"eg_bread", only:"eg", title:"麵包要漲價了",
-   text:"小麥進口價格大漲，政府補貼的麵包成本爆增。",
-   choices:[
-    {t:"繼續補貼", eff:{stab:4}, money:-20},
-    {t:"縮小麵包尺寸但不漲價", eff:{stab:-2,clean:-1}, money:-5},
-    {t:"取消補貼", eff:{stab:-12,life:-6,intl:3}, money:10},
-  ]},
-  {id:"bo_lithium", only:"bo", title:"外國企業搶鋰礦",
-   text:"中、俄、美的企業都想開採你們的鹽湖鋰礦。",
-   choices:[
-    {t:"國家主導，只賣加工後的電池材料", eff:{eco:-2,stab:3}, later:{in:3,eff:{eco:9,edu:3}}},
-    {t:"開放競標，價高者得", eff:{eco:6,env:-5}, income:6},
-    {t:"保護鹽湖，暫不開採", eff:{env:5,stab:-2,eco:-2}},
-  ]},
+/* 政策：eff 立即效果、later 幾年後的效果、tag 被國情放大或縮小、v 市民的支持／反對聲音 */
+const POLICIES=[
+ // 經濟
+ {id:"sez",cat:"經濟",name:"設立經濟特區",cost:20,tag:"manufacturing",desc:"減稅招外資工廠進駐。",eff:{eco:6,intl:3,env:-3,clean:-2},later:{in:2,eff:{eco:5,life:3}},
+  v:["特區開了，我終於找到穩定的工作！","外國工廠免稅，我們小店還要繳稅，不公平。"]},
+ {id:"mine",cat:"經濟",name:"擴大礦產開採",cost:15,tag:"resource",desc:"挖快一點，錢來得快，但也容易被拿走。",eff:{eco:7,env:-6,clean:-3},income:6,
+  v:["礦場在招人，薪水比種田好。","礦場把河水弄得黃黃的，魚都死了。"]},
+ {id:"nationalize",cat:"經濟",name:"資源國有化",cost:10,tag:"resource",desc:"把外國礦商的股份收回國家手中。",eff:{life:4,intl:-8,stab:3,clean:-2},income:8,
+  v:["我們的礦本來就該是我們的！","外國公司都跑了，誰還敢來投資？"]},
+ {id:"downstream",cat:"經濟",name:"禁止原料出口、逼產業下游化",cost:20,tag:"resource",desc:"逼外資來國內蓋冶煉廠，而不是只把礦挖走。",eff:{eco:-3,intl:-4},later:{in:2,eff:{eco:9,edu:2}},
+  v:["以後我們自己做電池材料，很有志氣。","礦不能出口，礦場先裁員了。"]},
+ {id:"digital",cat:"經濟",name:"數位經濟與新創扶植",cost:18,tag:"tech",desc:"行動支付、網路基礎建設、新創補助。",eff:{eco:3,free:2},later:{in:2,eff:{eco:6,edu:3}},
+  v:["我的 App 拿到政府補助了！","新創補助都給有關係的人拿走。"]},
+ {id:"bpo",cat:"經濟",name:"服務外包與客服中心",cost:12,tag:"services",desc:"用語言優勢接國際服務訂單。",eff:{eco:5,life:2},
+  v:["上大夜班接美國客人電話，薪水還不錯。","每天被國外客人罵，壓力好大。"]},
+ {id:"tax",cat:"經濟",name:"稅制改革、擴大稅基",cost:8,desc:"讓有錢人和地下經濟也開始繳稅。",eff:{stab:-3,clean:2,life:-2},income:9,
+  v:["有錢人終於也要繳稅了。","開個小攤也要報稅？太麻煩了吧。"]},
+ {id:"micro",cat:"經濟",name:"微型貸款銀行",cost:12,desc:"借小錢給窮人做小生意。",eff:{life:4,eco:3,free:1},
+  v:["我借了一點錢買縫紉機，現在自己接單。","利息其實也不低耶。"]},
+ {id:"austerity",cat:"經濟",name:"財政緊縮",cost:0,desc:"砍預算還債，國際很滿意，人民很不爽。",eff:{life:-7,stab:-5,intl:5},income:4,debtChange:-20,
+  v:["國家欠太多錢了，總要有人勒緊褲帶。","補助砍掉，我家下個月要怎麼過？"]},
+ // 教育
+ {id:"school",cat:"教育",name:"免費基礎教育",cost:20,desc:"短期花錢，要好幾年才看得到成果。",eff:{life:3,edu:4},later:{in:3,eff:{edu:8,eco:5}},
+  v:["我女兒終於可以去上學了。","學校免費了，但老師根本不夠。"]},
+ {id:"women",cat:"教育",name:"女性就業與教育計畫",cost:12,desc:"讓一半的人口真正進入勞動市場。",eff:{edu:3,free:3},later:{in:2,eff:{eco:5,life:3}},
+  v:["我是我們村第一個讀到高中的女生。","女人出去工作，家裡誰顧？"]},
+ {id:"voc",cat:"教育",name:"技職教育與學徒制",cost:14,tag:"manufacturing",desc:"讓年輕人學一技之長，工廠也有人用。",eff:{edu:4,eco:2},later:{in:2,eff:{eco:4}},
+  v:["學了焊接，畢業就有工廠搶人。","技職好像被當成次等選擇。"]},
+ {id:"uni",cat:"教育",name:"頂尖大學計畫",cost:22,desc:"砸錢打造國際級大學和研究中心。",eff:{edu:5,intl:2},later:{in:3,eff:{eco:5,edu:3}},
+  v:["我們學校的實驗室終於有新設備了。","錢都給首都的大學，鄉下學校什麼都沒有。"]},
+ {id:"net",cat:"教育",name:"網路進校園",cost:14,tag:"tech",desc:"讓偏鄉學校也有網路和平板。",eff:{edu:5,free:2},
+  v:["山上的小孩也能上線上課了。","平板發下來，結果沒有電。"]},
+ // 社福
+ {id:"health",cat:"社福",name:"全民基本醫療",cost:22,desc:"讓窮人也看得起病。",eff:{life:9,stab:3},
+  v:["我爸的手術終於不用賣地了。","醫院人多到要排一整天。"]},
+ {id:"cash",cat:"社福",name:"有條件現金補助",cost:15,desc:"小孩去上學、打疫苗就發錢給家庭。",eff:{life:6,edu:2,stab:2},
+  v:["每個月那筆錢剛好夠買米。","發錢會讓人變懶啦。"]},
+ {id:"subsidy",cat:"社福",name:"燃料與糧食補貼",cost:18,tag:"subsidy",desc:"物價穩了，但國庫很痛，每年都要再花錢。",eff:{life:6,stab:5,env:-2},upkeep:4,
+  v:["油價沒漲，跑車比較划算了。","補貼最後都被走私客賺走。"]},
+ {id:"housing",cat:"社福",name:"都市貧民窟改建",cost:20,desc:"蓋國宅、接水電，也可能變成強拆。",eff:{life:7,stab:-2,eco:2},
+  v:["搬進新國宅，終於有自來水了。","他們說要改建，結果把我們家直接推掉。"]},
+ {id:"pension",cat:"社福",name:"基本老年年金",cost:18,desc:"每位長者每月一筆錢，每年都要持續付。",eff:{life:7,stab:3},upkeep:3,
+  v:["我阿嬤每個月有自己的錢了，很開心。","年輕人繳的錢養老人，我們老了誰養？"]},
+ {id:"vaccine",cat:"社福",name:"全國疫苗接種",cost:10,desc:"預防勝於治療，疫情來的時候有差。",eff:{life:5,intl:2},shield:"pandemic",
+  v:["打完疫苗，小孩比較少生病。","網路上說疫苗有晶片啦。"]},
+ // 治理
+ {id:"anticorr",cat:"治理",name:"成立獨立肅貪機構",cost:15,tag:"governance",desc:"會抓到自己人，政壇會震盪。",eff:{clean:12,stab:-4,intl:3},
+  v:["連部長都被抓了，大快人心！","抓貪官搞得大家都不敢做事。"]},
+ {id:"purge",cat:"治理",name:"以打貪為名清洗政敵",cost:8,desc:"看起來在打貪，其實是在集權。",eff:{clean:3,stab:5,free:-10,intl:-3},
+  v:["總統很有魄力！","被抓的怎麼都是反對黨的人？"]},
+ {id:"police",cat:"治理",name:"強化警察與軍隊",cost:15,desc:"治安變好，但權力也變大。",eff:{stab:9,free:-5,life:1},
+  v:["晚上終於敢一個人走回家了。","警察臨檢越來越多，有點可怕。"]},
+ {id:"press",cat:"治理",name:"新聞與網路管制",cost:5,desc:"批評聲音小了，問題沒有不見。",eff:{stab:6,free:-12,intl:-4,clean:-3},
+  v:["網路上假消息比較少了。","我的貼文被刪了，連帳號都被封。"]},
+ {id:"decentral",cat:"治理",name:"地方分權改革",cost:12,tag:"democracy",desc:"把預算和權力下放給地方。",eff:{free:6,life:3,stab:-2},later:{in:2,eff:{clean:4,stab:4}},
+  v:["我們村長終於有預算修橋了。","地方派系拿到錢更囂張。"]},
+ {id:"egov",cat:"治理",name:"數位政府與電子採購",cost:16,tag:"tech",desc:"流程上網，紅包少一點。",eff:{clean:7,eco:2,edu:1},
+  v:["線上就能辦證件，不用塞紅包了。","我阿公不會用手機，根本不會辦。"]},
+ {id:"term",cat:"治理",name:"修憲取消任期限制",cost:10,desc:"讓你更容易繼續執政，代價是民主倒退。",eff:{free:-12,intl:-8,stab:2,clean:-3},electionBonus:12,
+  v:["國家需要穩定的領導。","這樣跟皇帝有什麼兩樣？"]},
+ // 外交
+ {id:"china",cat:"外交",name:"加入大國基建貸款計畫",cost:0,tag:"infra",desc:"大國借錢幫你蓋港口鐵路，條件你懂的。",eff:{eco:7,intl:-2,clean:-3,env:-3},debtChange:35,
+  v:["新鐵路好快，回老家只要兩小時。","這些錢以後要我們的孫子來還。"]},
+ {id:"west",cat:"外交",name:"爭取西方發展援助",cost:5,desc:"錢會來，但會附帶人權與治理條件。",eff:{intl:7,free:3,clean:3},income:5,
+  v:["援助蓋的診所就在我家旁邊。","外國人憑什麼對我們指指點點？"]},
+ {id:"fta",cat:"外交",name:"簽署區域自由貿易協定",cost:10,desc:"出口變容易，本地小農壓力變大。",eff:{eco:6,intl:6,life:-2,stab:-2},
+  v:["我們的咖啡可以免稅賣到國外了。","進口米好便宜，我們的米賣不出去。"]},
+ {id:"remit",cat:"外交",name:"海外勞工保護與匯款優惠",cost:8,tag:"services",desc:"讓移工寄錢回家更便宜。",eff:{life:5,intl:3},income:3,
+  v:["寄錢回家手續費少了一半。","政府只想要我們的錢，不想讓我們回來。"]},
+ {id:"peace",cat:"外交",name:"派兵參加聯合國維和",cost:10,desc:"國際形象加分，也能拿到維和經費。",eff:{intl:7,stab:-1},income:2,
+  v:["我哥去維和，全家都很驕傲。","自己國家都顧不好了，還管別人？"]},
+ // 建設
+ {id:"infra",cat:"建設",name:"國家基礎建設計畫",cost:30,tag:"infra",desc:"公路、港口、電網，大工程大預算。",eff:{eco:4,env:-4,clean:-3},later:{in:2,eff:{eco:8,life:4}},
+  v:["新公路通了，菜運到城市不會爛掉。","工程一直追加預算，錢到底去哪了？"]},
+ {id:"metro",cat:"建設",name:"首都捷運",cost:26,tag:"infra",desc:"解決塞車，幾年後才通車。",eff:{life:3,env:2,clean:-2},later:{in:2,eff:{eco:5,life:3}},
+  v:["捷運通了，通勤從兩小時變四十分鐘！","挖捷運挖到店門口，生意都沒了。"]},
+ {id:"grid",cat:"建設",name:"農村電網",cost:18,tag:"infra",desc:"讓每個村子都有電。",eff:{life:5,eco:3,edu:2},
+  v:["村子有電了，小孩晚上可以讀書。","電是來了，但電費好貴。"]},
+ {id:"portx",cat:"建設",name:"港口擴建",cost:20,tag:"infra",desc:"更大的港口，更多的貿易。",eff:{eco:4,intl:3,env:-3},income:4,
+  v:["新碼頭需要很多工人。","填海把我們的漁場填掉了。"]},
+ {id:"coal",cat:"建設",name:"興建燃煤電廠",cost:15,desc:"電便宜又穩，空氣就別管了。",eff:{eco:6,env:-10,intl:-2},
+  v:["終於不會一直停電了。","電廠旁邊的小孩都在氣喘。"]},
+ // 環境
+ {id:"green",cat:"環境",name:"太陽能與綠能轉型",cost:22,desc:"擺脫燃煤，吸引綠色投資。",eff:{env:9,intl:4,eco:-1},later:{in:2,eff:{eco:3}},
+  v:["屋頂裝太陽能板，電費省好多。","綠能很貴，最後還是我們買單。"]},
+ {id:"forest",cat:"環境",name:"森林保護與碳權交易",cost:10,desc:"保護雨林，把碳權賣給有錢國家。",eff:{env:8,eco:-2,intl:3},income:3,
+  v:["森林保住了，鳥都回來了。","不能砍樹，我們山上的人要靠什麼生活？"]},
+ {id:"flood",cat:"環境",name:"防洪與氣候調適工程",cost:20,tag:"climate",desc:"平常看不出效果，淹水時就知道。",eff:{env:3,life:3,stab:2},shield:"disaster",
+  v:["今年颱風來，我們家沒淹了！","蓋堤防花那麼多錢，又沒看到用處。"]},
+ {id:"plastic",cat:"環境",name:"禁用一次性塑膠",cost:5,desc:"便宜又有感，但小販會抱怨。",eff:{env:5,eco:-1,stab:-1},
+  v:["海邊乾淨多了。","不能用塑膠袋，我的湯要怎麼外帶？"]},
+ {id:"air",cat:"環境",name:"工廠排放標準",cost:8,desc:"逼工廠裝空污設備。",eff:{env:7,eco:-3,intl:2},
+  v:["天空終於是藍色的了。","老闆說設備太貴，可能要裁員。"]},
+ // 農業
+ {id:"agri",cat:"農業",name:"農業現代化",cost:14,tag:"agri",desc:"灌溉、種子、農民合作社。",eff:{life:4,stab:3,eco:2,env:-1},
+  v:["新的稻種產量多了三成。","農藥用太多，土地越來越硬。"]},
+ {id:"land",cat:"農業",name:"土地改革",cost:15,desc:"把大地主的土地分給小農。短期很亂，長期比較公平。",eff:{life:6,stab:-5,eco:-1},later:{in:2,eff:{eco:4,stab:6}},
+  v:["我終於有自己的田了！","我家的地被政府拿走，這是搶劫。"]},
+ {id:"food",cat:"農業",name:"糧食自給計畫",cost:16,tag:"agri",desc:"多種自己的糧食，乾旱或國際糧價暴漲時比較不怕。",eff:{life:3,stab:3,intl:-1},shield:"famine",
+  v:["自己種的米，吃起來比較安心。","政府叫我們全部改種稻，可是種菜比較賺。"]},
+ {id:"coop",cat:"農業",name:"小農合作社與農貸",cost:10,tag:"agri",desc:"小農一起買肥料、一起賣，不被中盤剝削。",eff:{life:4,eco:2},
+  v:["大家一起賣，價錢好多了。","合作社的幹部都是村長的親戚。"]},
+ // 文化
+ {id:"tourism",cat:"文化",name:"觀光大推廣",cost:12,tag:"tourism",desc:"簽證放寬＋國際行銷。",eff:{eco:4,intl:3,env:-2},income:3,
+  v:["觀光客變多，我的小吃攤要排隊了。","房租被民宿炒高，我們住不起。"]},
+ {id:"games",cat:"文化",name:"主辦國際運動賽事",cost:30,desc:"全世界都在看你，但場館之後可能變蚊子館。",eff:{intl:7,stab:4,clean:-3},income:2,
+  v:["我們國家上了全世界的新聞！","比賽結束，體育館就荒廢了。"]},
+ {id:"minority",cat:"文化",name:"少數民族語言與自治",cost:8,desc:"保障少數族群的語言和地方自治。",eff:{stab:4,free:5},
+  v:["孩子終於可以在學校學我們的母語。","這樣國家會不會分裂？"]},
+ {id:"heritage",cat:"文化",name:"申請世界文化遺產",cost:8,tag:"tourism",desc:"讓古蹟登上國際舞台。",eff:{intl:3,stab:1},income:3,
+  v:["我們的老街變成世界遺產了！","變成遺產之後，修個房子都要申請。"]},
 ];
 
-/* ============================================================
-   遊戲狀態
-   ============================================================ */
-let G = null;
-let ui = {cat:"全部", selected:[]};
+/* 突發事件 */
+const EVENTS=[
+ {id:"flood",tag:"disaster",title:"世紀大洪水",text:"連日暴雨，數十萬人無家可歸。媒體每天都在播淹水畫面。",
+  choices:[{t:"全力救災，動用國庫",eff:{life:3,stab:4},money:-20},{t:"請求國際援助",eff:{intl:3,stab:1,life:1},money:-5},{t:"低調處理，讓地方政府自己扛",eff:{life:-8,stab:-7}}]},
+ {id:"oil",title:"國際油價暴漲",text:"油價一個月內漲了 40%，計程車和機車族開始罵了。",
+  choices:[{t:"加碼燃料補貼",eff:{stab:4,life:3},money:-18},{t:"讓價格反映市場",eff:{stab:-8,life:-5,intl:2}},{t:"趁機推大眾運輸和電動機車",eff:{env:4,stab:-3},money:-10,later:{in:2,eff:{life:3,eco:2}}}]},
+ {id:"protest",cond:s=>s.free<60||s.clean<40,title:"大學生上街抗議",text:"學生在首都廣場靜坐，要求打擊貪腐、擴大言論自由。",
+  choices:[{t:"派人對話，承諾改革",eff:{free:5,clean:3,stab:-2}},{t:"派鎮暴警察清場",eff:{stab:4,free:-8,intl:-6,life:-2}},{t:"不理他們，等他們累",eff:{stab:-5}}]},
+ {id:"investor",title:"跨國電子大廠想來設廠",text:"一家全球電子大廠想來蓋工廠，但要求十年免稅外加便宜土地。",
+  choices:[{t:"答應全部條件",eff:{eco:7,intl:3,clean:-2,env:-2},money:-5},{t:"談判：要求技術移轉與在地供應鏈",eff:{eco:4,edu:3},chance:{p:.6,fail:{eco:-1,intl:-2},failText:"對方覺得太麻煩，跑去隔壁國家了。"}},{t:"拒絕，保護本土企業",eff:{stab:2,intl:-3}}]},
+ {id:"scandal",cond:s=>s.clean<55,title:"部長收賄醜聞",text:"調查記者揭露你的基建部長收了承包商好幾百萬美元。",
+  choices:[{t:"立刻撤職並移送法辦",eff:{clean:6,stab:-3,intl:2}},{t:"說是假新聞，力挺部長",eff:{clean:-6,free:-3,stab:1}},{t:"查那個記者",eff:{clean:-4,free:-8,intl:-4}}]},
+ {id:"pandemic",tag:"pandemic",title:"傳染病爆發",text:"一種新型傳染病開始在城市擴散，醫院快滿了。",
+  choices:[{t:"封城加上發放補助",eff:{life:2,eco:-6,stab:2},money:-15},{t:"不封城，保經濟",eff:{life:-8,eco:1,stab:-3}},{t:"接受國際疫苗與醫療援助",eff:{life:3,intl:3},money:-5}]},
+ {id:"coup",cond:s=>s.stab<45,title:"軍方將領不滿",text:"有傳言說幾位將領私下聚會，對你的領導很不滿。",
+  choices:[{t:"加薪收買軍方",eff:{stab:5,clean:-3},money:-12},{t:"撤換可疑將領",eff:{stab:-4,free:-2},chance:{p:.7,fail:{stab:-12},failText:"撤換消息走漏，軍營爆發小規模叛變。"}},{t:"公開呼籲軍隊保持中立",eff:{free:3,intl:2,stab:-2}}]},
+ {id:"brain",cond:s=>s.edu>50,title:"人才大量出走",text:"醫生和工程師一批批跑去國外工作，國內醫院開始缺人。",
+  choices:[{t:"提高公部門薪資留人",eff:{edu:2,life:3},money:-12},{t:"順勢而為，鼓勵匯款回國",eff:{edu:-4,life:3},income:3},{t:"限制專業人才出境",eff:{free:-6,edu:1,intl:-2}}]},
+ {id:"imf",cond:(s,g)=>g.debt>110,title:"國際貨幣基金找上門",text:"債務太高，信評被降級。IMF 願意紓困，但要你砍補貼、改革稅制。",
+  choices:[{t:"接受 IMF 方案",eff:{life:-6,stab:-5,intl:6},debtChange:-40,money:15},{t:"拒絕，自己想辦法",eff:{intl:-6,eco:-5,stab:-2}},{t:"找大國借新錢還舊債",eff:{intl:-2,clean:-2},debtChange:20,money:20}]},
+ {id:"rival",cond:(s,g)=>isDemo(g.country),title:"反對派領袖人氣飆升",text:"一位魅力型反對派領袖民調逼近你，他的支持者越來越激動。",
+  choices:[{t:"正面辯論，拿政績說話",eff:{free:3},chance:{p:.5,ok:{stab:3},fail:{stab:-4},okText:"辯論表現亮眼，民調回穩。",failText:"辯論被打爆，網路上全是迷因。"}},{t:"挖他的黑資料",eff:{clean:-3,stab:2,free:-2}},{t:"用司法手段讓他不能參選",eff:{stab:-2,free:-12,intl:-7},electionBonus:6}]},
+ {id:"drought",tag:"famine",title:"嚴重乾旱",text:"今年雨季沒來，農作物大量歉收，糧價上漲。",
+  choices:[{t:"緊急進口糧食",eff:{life:2,stab:2},money:-15},{t:"禁止糧食出口",eff:{life:1,intl:-3,eco:-2}},{t:"相信市場",eff:{life:-7,stab:-6}}]},
+ {id:"port",title:"大國想租你的港口",text:"某大國提議用高價長期租借你的戰略港口 99 年。",
+  choices:[{t:"答應，現金入袋",eff:{intl:-5,stab:-3,free:-1},money:25},{t:"拒絕，維持中立",eff:{intl:3,stab:1}},{t:"拿這個去跟另一個大國談條件",eff:{intl:5},chance:{p:.5,ok:{eco:4},fail:{intl:-6},okText:"兩邊都想拉攏你，投資進來了。",failText:"兩邊都覺得你不可靠。"}}]},
+ {id:"boom",cond:s=>s.eco>55,title:"出口大爆發",text:"全球需求回溫，你們的出口訂單接不完。",
+  choices:[{t:"多出來的錢存進主權基金",eff:{intl:2,stab:1},money:10,debtChange:-10},{t:"全部拿去加薪和發紅包",eff:{life:6,stab:3}},{t:"投資職業訓練",eff:{edu:5,eco:2},money:-5}]},
+ {id:"refugee",title:"鄰國內戰，難民湧入",text:"數十萬難民越過邊境，國際組織希望你收容。",
+  choices:[{t:"人道收容，換取國際援助",eff:{intl:7,stab:-3,life:-2},money:5},{t:"關閉邊境",eff:{intl:-5,stab:2}},{t:"讓他們留下來工作",eff:{eco:2,stab:-4,intl:3}}]},
+ {id:"smog",cond:s=>s.env<40,title:"首都空污爆表",text:"首都 PM2.5 連續兩週紫爆，學校停課，國際媒體大幅報導。",
+  choices:[{t:"強制工廠減產",eff:{env:6,eco:-4,life:2}},{t:"推出空氣清淨機補貼",eff:{life:2,stab:1},money:-8},{t:"說是境外污染",eff:{intl:-3,free:-2}}]},
+ {id:"strike",cond:s=>s.eco>45,title:"工廠工人大罷工",text:"成衣與電子工廠的工人要求提高最低工資。",
+  choices:[{t:"提高最低工資 20%",eff:{life:6,eco:-3,stab:2}},{t:"調停，小幅調漲",eff:{life:2,stab:1}},{t:"宣布罷工違法",eff:{stab:-3,free:-6,intl:-3,eco:2}}]},
+ {id:"vn_x",only:"vn",title:"美國想把供應鏈移到你這",text:"美商希望在北部建大型半導體封測廠，但要求勞工權益改善。",
+  choices:[{t:"答應並開放獨立工會",eff:{eco:8,free:6,stab:-3,intl:5}},{t:"只要投資，不要工會",eff:{eco:4,intl:-1}}]},
+ {id:"id_x",only:"id",title:"新首都計畫要不要繼續？",text:"婆羅洲的新首都已花了大筆預算，但進度落後、投資人觀望。",
+  choices:[{t:"全力完成",eff:{eco:3,env:-6,stab:2},money:-20},{t:"縮小規模",eff:{intl:1,stab:-1},money:-5},{t:"喊停，錢拿去做民生",eff:{life:5,intl:-3,stab:-2}}]},
+ {id:"ng_x",only:"ng",title:"三角洲武裝團體破壞油管",text:"武裝團體炸油管，要求石油收入分給當地社區。",
+  choices:[{t:"談判並設立社區分潤基金",eff:{stab:6,life:3,clean:2},money:-10},{t:"派軍隊鎮壓",eff:{stab:2,free:-5,intl:-3},chance:{p:.5,fail:{stab:-8,eco:-4},failText:"鎮壓失敗，油管又被炸了好幾條。"}}]},
+ {id:"ke_x",only:"ke",title:"行動支付走向全非洲",text:"國內行動支付公司想擴張到整個非洲，需要政府背書。",
+  choices:[{t:"全力支持，打造非洲金融科技中心",eff:{eco:6,intl:5,edu:2},money:-8},{t:"先對它課重稅",eff:{eco:-2},money:12}]},
+ {id:"bd_x",only:"bd",title:"成衣工廠大樓倒塌",text:"一棟違建成衣廠倒塌，上千名工人死傷，國際品牌威脅撤單。",
+  choices:[{t:"全面工安檢查，關閉違規工廠",eff:{life:4,eco:-4,clean:4,intl:5}},{t:"懲罰業主就好，快速復工",eff:{eco:1,intl:-6,stab:-3}}]},
+ {id:"ph_x",only:"ph",title:"毒品戰爭的誘惑",text:"毒品問題嚴重，有人建議「直接開槍」。",
+  choices:[{t:"強硬掃毒，不管人權",eff:{stab:5,free:-12,intl:-8,clean:-3}},{t:"戒毒治療加社區警政",eff:{life:3,stab:2,free:1},money:-10}]},
+ {id:"eg_x",only:"eg",title:"麵包要漲價了",text:"小麥進口價格大漲，政府補貼的麵包成本爆增。",
+  choices:[{t:"繼續補貼",eff:{stab:4},money:-20},{t:"縮小麵包尺寸但不漲價",eff:{stab:-2,clean:-1},money:-5},{t:"取消補貼",eff:{stab:-12,life:-6,intl:3},money:10}]},
+ {id:"bo_x",only:"bo",title:"外國企業搶鋰礦",text:"好幾個大國的企業都想開採你們的鹽湖鋰礦。",
+  choices:[{t:"國家主導，只賣加工後的電池材料",eff:{eco:-2,stab:3},later:{in:3,eff:{eco:9,edu:3}}},{t:"開放競標，價高者得",eff:{eco:6,env:-5},income:6},{t:"保護鹽湖，暫不開採",eff:{env:5,stab:-2,eco:-2}}]},
+];
 
-const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
-const rand = arr => arr[Math.floor(Math.random()*arr.length)];
-const approval = s => Math.round(s.eco*0.25 + s.life*0.35 + s.stab*0.15 + s.clean*0.15 + s.free*0.1);
-const isDemocracy = c => c.regime==="民主" || c.regime==="混合";
+const STAT_LINES=[
+ [s=>s.life<35,"物價又漲了，一天賺的錢只夠吃兩餐。",1],[s=>s.life>65,"最近看病比較便宜，老人家安心很多。",0],
+ [s=>s.eco<35,"工廠又裁員了，我表哥已經失業三個月。",1],[s=>s.eco>65,"最近工作好找多了，薪水也有漲。",0],
+ [s=>s.stab<35,"晚上不太敢出門，聽說又有人在街上打起來。",1],[s=>s.stab>70,"這陣子社會滿平靜的。",0],
+ [s=>s.clean<30,"辦個證件都要塞紅包，真的很扯。",1],[s=>s.clean>65,"現在去公家機關辦事，不用再塞錢了。",0],
+ [s=>s.free<25,"這種話我們在網路上不敢講啦。",1],[s=>s.free>70,"我昨天在網路上罵總統，也沒事。",0],
+ [s=>s.env<30,"空氣好差，小孩一直咳嗽。",1],[s=>s.env>70,"河裡的魚回來了，好久沒看到。",0],
+ [s=>s.edu>65,"我是我們家第一個讀大學的人。",0],[s=>s.edu<35,"我弟國小沒畢業就去工作了。",1],
+ [s=>s.intl<35,"外國公司好像都不想來我們這裡了。",1],[(s,g)=>g.debt>110,"新聞說國家欠了一堆錢，以後誰要還？",1],
+ [s=>approval(s)>65,"這個領導人還不錯啦，至少有在做事。",0],[s=>approval(s)<35,"大家私底下都在罵政府。",1],
+];
 
-function newGame(country){
-  G = {
-    country, year:1, stats:{...country.start}, money:country.money, debt:country.debt,
-    upkeep:0, bonusIncome:0, pending:[], shields:{}, used:{}, log:[], history:[],
-    lastDelta:{}, seenEvents:{}, over:false,
-  };
-  G.history.push({...G.stats, approval:approval(G.stats)});
-  addLog(`你成為 ${country.name} 的領導人。任期 ${TOTAL_YEARS} 年，祝好運。`);
-  ui = {cat:"全部", selected:[]};
-  render();
-}
-
-function addLog(t){ G.log.unshift({y:G.year, t}); }
-
-function income(){
-  return Math.round(15 + G.stats.eco*0.35 + G.stats.clean*0.1 + G.bonusIncome - G.upkeep - G.debt*0.06);
-}
-
-function mult(tag){ return (tag && G.country.mods[tag]) || 1; }
-
-function applyEff(eff, tag, label){
-  const m = mult(tag); const d = {};
-  for(const k in eff){
-    let v = eff[k];
-    if(v>0) v *= m;              // 國家特性只放大好處
-    const before = G.stats[k];
-    G.stats[k] = clamp(before + v);
-    d[k] = (d[k]||0) + (G.stats[k]-before);
+/* 追蹤的四個人（靈感：80億分之1） */
+const NAMES={vn:["阮氏蘭","陳文雄","黎明俊","范氏秋","武德勝","黃氏梅"],id:["Siti","Budi","Dewi","Agus","Putri","Rizky"],
+ ng:["Chinedu","Aisha","Tunde","Ngozi","Ibrahim","Funke"],ke:["Wanjiru","Otieno","Akinyi","Kamau","Njeri","Kiprop"],
+ bd:["Rahima","Karim","Fatema","Hasan","Nasrin","Rafi"],ph:["Maricel","Jun-Jun","Rowena","Paolo","Liza","Ramon"],
+ eg:["Fatma","Ahmed","Nour","Mahmoud","Salma","Omar"],bo:["Quispe","Mamani","Rosa","Evo","Lucía","Wilson"]};
+const LIFE=[
+ {a:[0,14],w:s=>s.edu/50,t:"在學校成績不錯，老師說他很有天分。",h:5},
+ {a:[0,14],w:s=>(100-s.life)/40,t:"家裡缺錢，放學後要去市場幫忙。",h:-4},
+ {a:[0,14],w:s=>(100-s.edu)/60,t:"學校老師不夠，一班擠了六十個人。",h:-2},
+ {a:[15,24],w:s=>s.edu/45,t:"考上了大學，是家裡第一個大學生。",h:8,once:"uni"},
+ {a:[15,30],w:s=>s.eco/50,t:"找到第一份正式工作。",h:5,once:"job"},
+ {a:[16,40],w:s=>(100-s.eco)/45,t:"找不到工作，跟親戚借錢出國打工。",h:-3,once:"abroad"},
+ {a:[15,30],w:s=>(100-s.free)/70+(100-s.clean)/90,t:"跟朋友上街抗議，被警察帶走問話。",h:-4},
+ {a:[19,45],w:()=>.5,t:"結婚了，婚禮辦在家鄉。",h:8,once:"wed"},
+ {a:[25,62],w:s=>s.eco/55,t:"加薪了，終於買了第一台機車。",h:5},
+ {a:[25,62],w:s=>(100-s.eco)/50,t:"公司倒了，失業在家。",h:-8},
+ {a:[20,75],w:s=>(100-s.clean)/50,t:"去公家機關辦事，被要求塞紅包。",h:-4},
+ {a:[0,99],w:s=>(100-s.env)/70,t:"家裡被洪水淹了，損失好幾個月的收入。",h:-7},
+ {a:[0,99],w:s=>(100-s.stab)/80,t:"附近發生暴力衝突，全家好幾天不敢出門。",h:-6},
+ {a:[30,99],w:s=>s.life/60,t:"生了一場病，幸好醫院看得起。",h:1},
+ {a:[30,99],w:s=>(100-s.life)/45,t:"生病了，醫藥費讓全家借錢。",h:-8},
+ {a:[25,60],w:s=>(s.eco+s.free)/130,t:"開了自己的小吃攤。",h:6,once:"shop"},
+ {a:[60,99],w:(s,g)=>g.used.pension?1.6:.15,t:"每個月領到老年年金，可以給孫子零用錢。",h:6},
+ {a:[50,99],w:()=>.45,t:"當阿公阿嬤了。",h:7,once:"grand"},
+ {a:[0,99],w:s=>Math.max(0,s.edu+s.eco-110)/40,t:"用手機上網學了新技能，開始接案。",h:4},
+];
+function newLives(c){const nm=[...NAMES[c.id]].sort(()=>Math.random()-.5);
+  return [6,17,29,57].map((age,i)=>({name:nm[i],age,hap:50,alive:true,flags:{},story:[{y:1,t:`${age} 歲。${["剛上小學。","高中快畢業了。","在城裡租房子工作。","孩子都長大了。"][i]}`}]}))}
+function lifeYear(p,G){
+  if(!p.alive)return null;
+  p.age++;const s=G.stats;
+  const pd=p.age<50?.004+(100-s.life)/4000+(s.stab<20?.01:0):.012+(p.age-50)*.004+(100-s.life)/1500;
+  if(Math.random()<pd){p.alive=false;const t=`在 ${p.age} 歲過世了。${s.life<40?"家人說，如果醫院近一點就好了。":""}`;p.story.push({y:G.year,t});return t}
+  let t,h;
+  if(p.flags.abroad&&!p.flags.back){
+    if(s.eco>58&&Math.random()<.4){p.flags.back=1;t="國內工作變多了，決定回國。";h=6}
+    else{t=rnd(["在國外寄錢回家，一年只能回來一次。","在國外工地加班，很想家。","寄回家的錢讓弟弟可以繼續上學。"]);h=-1}
+  }else{
+    const opts=LIFE.filter(e=>p.age>=e.a[0]&&p.age<=e.a[1]&&!(e.once&&p.flags[e.once])).map(e=>({e,w:Math.max(.05,e.w(s,G))}));
+    let r=Math.random()*opts.reduce((a,o)=>a+o.w,0),e=opts[0].e;
+    for(const o of opts){if((r-=o.w)<=0){e=o.e;break}}
+    if(e.once)p.flags[e.once]=1;t=e.t;h=e.h;
   }
-  for(const k in d) G.lastDelta[k] = (G.lastDelta[k]||0) + d[k];
-  return d;
+  p.hap=clamp(p.hap+h+(approval(s)-45)/8+(55-p.hap)*.12);
+  p.story.push({y:G.year,t});return t;
 }
 
-function fmtEff(eff, extra={}){
-  const parts = [];
-  for(const k in eff){
-    const v = eff[k]; if(!v) continue;
-    parts.push(`<span style="color:${v>0?'var(--good)':'var(--bad)'}">${STATS[k].name}${v>0?'+':''}${Math.round(v)}</span>`);
-  }
-  if(extra.money) parts.push(`<span>💰${extra.money>0?'+':''}${extra.money}</span>`);
-  if(extra.income) parts.push(`<span>年收入+${extra.income}</span>`);
-  if(extra.upkeep) parts.push(`<span style="color:var(--bad)">每年維持費${extra.upkeep}</span>`);
-  if(extra.debtChange) parts.push(`<span style="color:${extra.debtChange>0?'var(--bad)':'var(--good)'}">債務${extra.debtChange>0?'+':''}${extra.debtChange}</span>`);
-  return parts.join("");
+const ENDINGS=["發展奇蹟","綠色模範國","灰色奇蹟","盜賊統治","強人治國","福利過頭","區域外交樞紐","民主深化","中等收入陷阱","原地踏步","人民起義","國家破產","選舉落敗","軍事政變"];
+
+/* ============================================================
+   小工具
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const approval=s=>Math.round(s.eco*.25+s.life*.35+s.stab*.15+s.clean*.15+s.free*.1);
+const isDemo=c=>c.regime==="民主"||c.regime==="混合";
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function fmtEff(eff,x={}){
+  const o=[];
+  for(const k in eff){const v=Math.round(eff[k]);if(!v)continue;o.push(`<span style="color:${v>0?'var(--good)':'var(--bad)'}">${STATS[k].n}${v>0?'+':''}${v}</span>`)}
+  if(x.money)o.push(`<span>國庫${x.money>0?'+':''}${x.money}</span>`);
+  if(x.income)o.push(`<span style="color:var(--good)">年收入+${x.income}</span>`);
+  if(x.upkeep)o.push(`<span style="color:var(--bad)">每年維持費${x.upkeep}</span>`);
+  if(x.debtChange)o.push(`<span style="color:${x.debtChange>0?'var(--bad)':'var(--good)'}">債務${x.debtChange>0?'+':''}${x.debtChange}</span>`);
+  return o.join("");
 }
 
 /* ============================================================
-   回合流程
+   等角圖形
    ============================================================ */
-function togglePolicy(id){
-  const i = ui.selected.indexOf(id);
-  if(i>=0) ui.selected.splice(i,1);
-  else if(ui.selected.length<2) ui.selected.push(id);
-  render();
+function box(x,y,w,h,c){const d=w*.5;return `<polygon points="${x-w},${y-h} ${x},${y-h+d} ${x},${y+d} ${x-w},${y}" fill="${c[1]}"/><polygon points="${x},${y-h+d} ${x+w},${y-h} ${x+w},${y} ${x},${y+d}" fill="${c[2]}"/><polygon points="${x},${y-h-d} ${x+w},${y-h} ${x},${y-h+d} ${x-w},${y-h}" fill="${c[0]}"/>`}
+function tree(x,y){return `<ellipse cx="${x+2}" cy="${y+1}" rx="7" ry="3" fill="rgba(0,0,0,.12)"/><rect x="${x-1.2}" y="${y-8}" width="2.4" height="8" fill="#8a6a45"/><circle cx="${x}" cy="${y-13}" r="7" fill="#6fae5a"/><circle cx="${x-2.5}" cy="${y-15}" r="3.5" fill="#8fca72"/>`}
+const C={white:["#fbf8f1","#e6dfcf","#cdc3ae"],grey:["#e4e1da","#c3beb3","#a39d90"],glass:["#cfe9f2","#93c5d6","#6fa7bb"],
+  orange:["#f6a46f","#e98450","#c96a3c"],cream:["#fbf0d8","#ead9b4","#d3bf95"],red:["#e0705a","#c9523e","#a8402f"],
+  blue:["#7fb4dd","#5c93c0","#4a7aa3"],yellow:["#f6d67a","#e3bc52","#c49f3c"]};
+function kindDraw(kind,x,y,i,env){
+  switch(kind){
+   case"palace":
+    if(i===0)return box(x,y,30,20,C.white)+`<ellipse cx="${x}" cy="${y-24}" rx="13" ry="9" fill="#e9b949"/><ellipse cx="${x-3}" cy="${y-27}" rx="5" ry="3" fill="#f6d88a"/><line x1="${x}" y1="${y-32}" x2="${x}" y2="${y-50}" stroke="#7a6a55" stroke-width="1.5"/><polygon points="${x},${y-50} ${x+12},${y-46} ${x},${y-42}" fill="#e0703a"/>`;
+    return box(x,y,14,16+(i*5)%14,C.white);
+   case"factory":
+    if(i%2===0)return box(x,y,20,14,C.grey)+box(x+9,y-6,3.5,30,C.red)+(env<45?`<circle cx="${x+10}" cy="${y-48}" r="6" fill="#9a968d" opacity=".7"/><circle cx="${x+16}" cy="${y-57}" r="8" fill="#9a968d" opacity=".5"/>`:"");
+    return box(x,y,16,10,C.cream);
+   case"school":
+    return box(x,y,20,13,C.cream)+`<polygon points="${x-20},${y-13} ${x},${y-25} ${x+20},${y-13} ${x},${y-3}" fill="#e98450" opacity=".9"/>`+(i===0?`<line x1="${x+24}" y1="${y}" x2="${x+24}" y2="${y-34}" stroke="#7a6a55" stroke-width="1.3"/><rect x="${x+24}" y="${y-34}" width="11" height="7" fill="#5c93c0"/>`:"");
+   case"hospital":
+    return box(x,y,18,18+(i%2)*8,C.white)+`<rect x="${x+6}" y="${y-14-(i%2)*8}" width="8" height="2.6" fill="#d94a3a"/><rect x="${x+8.7}" y="${y-16.7-(i%2)*8}" width="2.6" height="8" fill="#d94a3a"/>`;
+   case"port":
+    if(i===0)return box(x,y,10,8,C.blue)+`<line x1="${x-4}" y1="${y}" x2="${x-4}" y2="${y-46}" stroke="#e0703a" stroke-width="3"/><line x1="${x-14}" y1="${y-44}" x2="${x+26}" y2="${y-44}" stroke="#e0703a" stroke-width="3"/><line x1="${x+20}" y1="${y-44}" x2="${x+20}" y2="${y-26}" stroke="#555" stroke-width="1"/>`;
+    return box(x,y,10,8,[C.orange,C.blue,C.yellow,C.red][i%4])+box(x,y-8,10,8,[C.blue,C.yellow,C.orange,C.blue][i%4]);
+   case"road":
+    return box(x,y,11,24+(i*11)%34,C.glass);
+   case"green":
+    if(i%2===0)return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y-44}" stroke="#f4f4f0" stroke-width="2.5"/><g transform="translate(${x},${y-44})"><g>${[0,120,240].map(a=>`<line x1="0" y1="0" x2="0" y2="-16" stroke="#fff" stroke-width="2.4" stroke-linecap="round" transform="rotate(${a})"/>`).join("")}${reduce?"":`<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${4+i}s" repeatCount="indefinite"/>`}</g></g><circle cx="${x}" cy="${y-44}" r="2" fill="#ddd"/>`;
+    return `<polygon points="${x-18},${y} ${x},${y-9} ${x+18},${y} ${x},${y+9}" fill="#33507a"/><polygon points="${x-18},${y} ${x},${y-9} ${x+18},${y} ${x},${y+9}" fill="none" stroke="#9cc2e8" stroke-width=".8"/>`;
+   case"farm":
+    if(i===0)return box(x,y,10,8,C.cream)+`<polygon points="${x-10},${y-8} ${x},${y-17} ${x+10},${y-8} ${x},${y-3}" fill="#c9523e"/>`;
+    return `<polygon points="${x-22},${y} ${x},${y-11} ${x+22},${y} ${x},${y+11}" fill="${i%2?'#9cc46b':'#e3c45a'}"/><path d="M${x-12} ${y-5}L${x+10} ${y+6}M${x-6} ${y-8}L${x+16} ${y+3}" stroke="rgba(0,0,0,.08)"/>`;
+   case"culture":
+    if(i===0)return `<ellipse cx="${x}" cy="${y}" rx="28" ry="15" fill="#d3bf95"/><ellipse cx="${x}" cy="${y-6}" rx="28" ry="15" fill="#ead9b4"/><ellipse cx="${x}" cy="${y-6}" rx="18" ry="9" fill="#8fca72"/>`;
+    if(i===1)return box(x,y,14,12,C.cream)+`<polygon points="${x-18},${y-12} ${x},${y-30} ${x+18},${y-12} ${x},${y-3}" fill="#c9523e"/>`;
+    return box(x,y,7,6,C.cream)+`<polygon points="${x-9},${y-6} ${x},${y-12} ${x+9},${y-6} ${x},${y-1}" fill="${['#e0705a','#f6d67a','#7fb4dd'][i%3]}"/>`;
+  }
+  return "";
+}
+const SLOTS=[[-60,-30],[12,-40],[72,-20],[-98,2],[-28,-6],[42,2],[104,6],[-66,28],[4,32],[68,30],[-36,44],[34,48]];
+function hex(cx,cy,R,dy=0){const p=[];for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;p.push(`${(cx+R*Math.cos(a)).toFixed(1)},${(cy+dy+R*Math.sin(a)*.55).toFixed(1)}`)}return p.join(" ")}
+function islandSVG(cx,cy,R,kindFor,count,env){
+  const sc=R/150;
+  let s=`<ellipse cx="${cx}" cy="${cy+12}" rx="${R*1.12}" ry="${R*.66}" fill="#a3dbe2" opacity=".55"/>`+
+    `<polygon points="${hex(cx,cy,R,16)}" fill="#c7ad84"/><polygon class="top" points="${hex(cx,cy,R)}" fill="#f1e6cf"/><polygon points="${hex(cx,cy,R*.8)}" fill="#e9dcbe"/>`;
+  const items=SLOTS.map((p,i)=>({x:cx+p[0]*sc,y:cy+p[1]*sc,i})).sort((a,b)=>a.y-b.y);
+  for(const it of items){
+    if(it.i<count)s+=kindDraw(kindFor(it.i),it.x,it.y,it.i,env);
+    else if(it.i%3!==1)s+=tree(it.x,it.y);
+  }
+  return s;
 }
 
-function borrow(){
-  G.money += 25; G.debt += 30;
-  addLog("向國際市場發債借了 25，債務 +30（含利息）。");
-  render();
+/* ============================================================
+   選單
+   ============================================================ */
+let pick=0,hard=store.get("dl-hard",false);
+function renderMenu(){
+  $("chapters").innerHTML=COUNTRIES.map((c,i)=>`
+    <button class="chap ${i===pick?'on':''}" data-i="${i}" aria-label="${c.name}">
+      <span class="badge">${c.flag}</span>
+      <span class="ban"><span class="top"><span class="num">${String(i+1).padStart(2,"0")}</span><span class="nm">${c.name}</span></span>
+      <span class="strip">${c.en.split("").join(" ")}</span></span>
+    </button>`).join("");
+  const c=COUNTRIES[pick];
+  $("preview").innerHTML=`<div class="inner">${sceneSVG(c)}
+    <div class="pinfo"><h3>${c.flag} ${c.name}</h3><p>${c.regime} · ${c.blurb}</p>
+      <div class="mini">${KEYS.map(k=>`<span>${STATS[k].n}</span><i><b style="width:${c.start[k]}%"></b></i>`).join("")}</div></div>
+    <div class="subtitle">「${c.quote}」</div></div>
+    <button class="enter" id="enter">進 入 ›</button>`;
+  $("diff").classList.toggle("on",hard);
+  $("tEasy").classList.toggle("dim",hard);$("tHard").classList.toggle("dim",!hard);
+}
+function sceneSVG(c){
+  return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.sky[0]}"/><stop offset="1" stop-color="${c.sky[1]}"/></linearGradient></defs>
+    <rect width="800" height="450" fill="url(#sky)"/>
+    <circle cx="640" cy="110" r="46" fill="#fff6dc" opacity=".8"/>
+    <rect y="210" width="800" height="240" fill="#63b6c4"/>
+    <path d="M0 230 Q200 220 400 232 T800 228" stroke="#a3dbe2" stroke-width="3" fill="none" opacity=".7"/>
+    ${islandSVG(160,330,90,i=>c.kinds[(i+2)%4],6,c.start.env)}
+    ${islandSVG(660,320,100,i=>c.kinds[(i+1)%4],7,c.start.env)}
+    <g transform="translate(400,300) scale(1.55) translate(-400,-300)">${islandSVG(400,300,130,i=>c.kinds[i%4],9,c.start.env)}</g>
+  </svg>`;
 }
 
+/* ============================================================
+   遊戲狀態與流程
+   ============================================================ */
+let G=null,ui={sel:[],dist:null,stats:innerWidth>1100};
+function newGame(c){
+  G={country:c,year:1,stats:{...c.start},money:c.money-(hard?15:0),debt:c.debt+(hard?20:0),upkeep:0,bonus:0,
+     pending:[],shields:{},used:{},cat:{},recent:[],log:[],hist:[],dl:{},seen:{},eb:0,over:false};
+  G.lives=newLives(c);
+  G.hist.push({...G.stats,approval:approval(G.stats)});
+  addLog(`你成為 ${c.name} 的領導人，任期 ${YEARS} 年。`);
+  ui={sel:[],dist:null,stats:innerWidth>1100,life:false};
+  $("menu").classList.add("hidden");$("game").classList.remove("hidden");
+  fitView();renderWorld();renderUI();startLoop();
+  openModal(`<div class="k">${c.flag} ${c.name} · 第 1 年</div><h2>歡迎上任，領導人</h2>
+    <p>${c.blurb}</p>
+    <p>每座小島是一個政策領域，<b>點島嶼</b>就能挑政策。每年最多推 <b>2 項</b>（清廉 60 以上可以推 3 項），推完會遇到一個突發事件。</p>
+    <p><b>放大地圖</b>就能看到市民在走、在講話，他們會對你的政策有反應。</p>
+    <p>你也會一路跟著四個普通人：${G.lives.map(p=>`${p.name}（${p.age} 歲）`).join("、")}。你的決定，會改變他們的人生。</p>
+    <div class="acts"><button class="go" data-close>開始執政</button></div>`);
+}
+const addLog=t=>G.log.unshift({y:G.year,t});
+const income=()=>Math.round(15+G.stats.eco*.35+G.stats.clean*.1+G.bonus-G.upkeep-G.debt*.06);
+const mult=t=>(t&&G.country.mods[t])||1;
+const slots=()=>G.stats.clean>=60?3:2;
+function applyEff(eff,tag){
+  const m=mult(tag);
+  for(const k in eff){let v=eff[k];if(v>0)v*=m;const b=G.stats[k];G.stats[k]=clamp(b+v);G.dl[k]=(G.dl[k]||0)+G.stats[k]-b}
+}
+function toggle(id){
+  const i=ui.sel.indexOf(id);
+  if(i>=0)ui.sel.splice(i,1);else if(ui.sel.length<slots())ui.sel.push(id);
+  renderUI();
+}
+function borrow(){G.money+=25;G.debt+=30;addLog("發行國債借了 25，債務 +30（含利息）。");renderUI()}
 function endYear(){
-  G.lastDelta = {};
-  const chosen = ui.selected.map(id => POLICIES.find(p=>p.id===id));
-  const cost = chosen.reduce((a,p)=>a+p.cost,0);
-  if(cost > G.money) return;
-  G.money -= cost;
-
-  // 執行政策
-  for(const p of chosen){
-    // 重複執行同一政策效果遞減
-    const times = G.used[p.id]||0; const decay = Math.pow(0.6, times);
-    const eff = {}; for(const k in p.eff) eff[k] = p.eff[k] * (p.eff[k]>0?decay:1);
-    applyEff(eff, p.tag);
-    if(p.income) G.bonusIncome += Math.round(p.income*decay);
-    if(p.upkeep) G.upkeep += p.upkeep;
-    if(p.debtChange) G.debt = Math.max(0, G.debt + p.debtChange);
-    if(p.later) G.pending.push({at:G.year+p.later.in, eff:p.later.eff, tag:p.tag, name:p.name});
-    if(p.shield) G.shields[p.shield] = true;
-    G.used[p.id] = times+1;
-    addLog(`推行「${p.name}」${times?`（第${times+1}次，效果遞減）`:''}`);
+  const ch=ui.sel.map(id=>POLICIES.find(p=>p.id===id));
+  const cost=ch.reduce((a,p)=>a+p.cost,0);
+  if(cost>G.money)return;
+  G.dl={};G.money-=cost;
+  for(const p of ch){
+    const n=G.used[p.id]||0,dec=Math.pow(.6,n),eff={};
+    for(const k in p.eff)eff[k]=p.eff[k]*(p.eff[k]>0?dec:1);
+    applyEff(eff,p.tag);
+    if(p.income)G.bonus+=Math.round(p.income*dec);
+    if(p.upkeep)G.upkeep+=p.upkeep;
+    if(p.debtChange)G.debt=Math.max(0,G.debt+p.debtChange);
+    if(p.electionBonus)G.eb+=p.electionBonus;
+    if(p.later)G.pending.push({at:G.year+p.later.in,eff:p.later.eff,tag:p.tag,name:p.name});
+    if(p.shield)G.shields[p.shield]=true;
+    G.used[p.id]=n+1;G.cat[p.cat]=(G.cat[p.cat]||0)+1;
+    G.recent.push({id:p.id,y:G.year});
+    addLog(`推行「${p.name}」${n?`（第 ${n+1} 次，效果遞減）`:""}`);
   }
-  if(!chosen.length) addLog("今年沒有推出新政策，政府維持現狀。");
-
-  // 延遲效果到期
-  const due = G.pending.filter(x=>x.at<=G.year);
-  G.pending = G.pending.filter(x=>x.at>G.year);
-  for(const x of due){ applyEff(x.eff, x.tag); addLog(`📈「${x.name}」的長期效果出現了。`); }
-
-  // 自然變化：貪腐侵蝕、自由低會壓抑經濟、教育帶動經濟
-  const drift = {};
-  if(G.stats.clean<30) drift.eco = -2;
-  if(G.stats.edu>65) drift.eco = (drift.eco||0) + 2;
-  if(G.stats.life<30) drift.stab = -3;
-  if(G.stats.free<20 && G.stats.stab>60) drift.stab = -2; // 壓抑久了會反彈
-  if(G.stats.env<25) drift.life = -2;
-  applyEff(drift);
-
-  ui.selected = [];
-  triggerEvent();
+  if(!ch.length)addLog("今年沒有推新政策，政府維持現狀。");
+  const due=G.pending.filter(x=>x.at<=G.year);G.pending=G.pending.filter(x=>x.at>G.year);
+  for(const x of due){applyEff(x.eff,x.tag);addLog(`「${x.name}」的長期效果出現了。`)}
+  const s=G.stats,dr={};
+  if(s.clean<30)dr.eco=-2;
+  if(s.edu>65)dr.eco=(dr.eco||0)+2;
+  if(s.life<30)dr.stab=-3;
+  if(s.free<20&&s.stab>60)dr.stab=-2;
+  if(s.env<25)dr.life=-2;
+  applyEff(dr);
+  G.lifeNews=G.lives.map(p=>{const t=lifeYear(p,G);return t?{p,t}:null}).filter(Boolean);
+  ui.sel=[];
+  renderWorld();renderUI();
+  const pool=EVENTS.filter(e=>(!e.only||e.only===G.country.id)&&(!e.cond||e.cond(G.stats,G))&&!((G.seen[e.id]||0)>=(e.only?1:2)));
+  const sp=pool.filter(e=>e.only);
+  showEvent(sp.length&&Math.random()<.45?rnd(sp):rnd(pool));
 }
-
-function triggerEvent(){
-  const s = G.stats;
-  let pool = EVENTS.filter(e =>
-    (!e.only || e.only===G.country.id) &&
-    (!e.cond || e.cond(s, G)) &&
-    !(G.seenEvents[e.id] >= (e.only?1:2))
-  );
-  // 國家特有事件優先度高一點
-  const special = pool.filter(e=>e.only);
-  let ev = (special.length && Math.random()<0.45) ? rand(special) : rand(pool);
-  // 有防災工程時，災害打折
-  showEvent(ev);
-}
-
 function showEvent(ev){
-  G.seenEvents[ev.id] = (G.seenEvents[ev.id]||0)+1;
-  const shielded = ev.tag && G.shields[ev.tag];
-  const html = `
-    <div class="kicker">第 ${G.year} 年 · 突發事件</div>
-    <h2>${ev.title}</h2>
-    <p>${ev.text}</p>
-    ${shielded?'<p class="hint">🛡️ 你之前做的防災工程發揮作用，負面衝擊減半。</p>':''}
-    ${ev.choices.map((c,i)=>`
-      <button class="choice" onclick="chooseEvent('${ev.id}',${i})">
-        <b>${c.t}</b>
-        <small class="eff">${fmtEff(c.eff,{money:c.money,income:c.income,debtChange:c.debtChange})}${c.chance?` <span>（有風險，成功率約 ${Math.round(c.chance.p*100)}%）</span>`:''}${c.later?' <span>＋長期效果</span>':''}</small>
-      </button>`).join("")}`;
-  openModal(html);
+  G.seen[ev.id]=(G.seen[ev.id]||0)+1;
+  const sh=ev.tag&&G.shields[ev.tag];
+  const c1=rndCitizen(),c2=rndCitizen();
+  openModal(`<div class="k">第 ${G.year} 年 · 突發事件</div><h2>${ev.title}</h2><p>${ev.text}</p>
+    ${sh?`<p class="mood">你之前做的準備發揮作用了，壞的影響減半。</p>`:""}
+    ${ev.choices.map((c,i)=>`<button class="choice" data-ev="${ev.id}" data-i="${i}"><b>${c.t}</b>
+      <small class="eff">${fmtEff(c.eff,c)}${c.chance?` <span>（有風險，成功率約 ${Math.round(c.chance.p*100)}%）</span>`:""}${c.later?" <span>＋長期效果</span>":""}</small></button>`).join("")}
+    ${c1?`<div class="quote"><small>${c1.role}：</small>${voice(c1).t}</div>`:""}
+    ${(G.lifeNews||[]).length?`<p class="mood" style="margin-top:12px">這一年，他們⋯</p>${G.lifeNews.map(n=>`<div class="quote"><small>${n.p.name}（${n.p.age} 歲）：</small>${n.t}</div>`).join("")}`:""}`);
 }
-
-function chooseEvent(id, i){
-  const ev = EVENTS.find(e=>e.id===id); const c = ev.choices[i];
-  const shielded = ev.tag && G.shields[ev.tag];
-  let eff = {...c.eff};
-  if(shielded) for(const k in eff) if(eff[k]<0) eff[k] = Math.round(eff[k]/2);
+function chooseEvent(id,i){
+  const ev=EVENTS.find(e=>e.id===id),c=ev.choices[i],sh=ev.tag&&G.shields[ev.tag];
+  const eff={...c.eff};if(sh)for(const k in eff)if(eff[k]<0)eff[k]=Math.round(eff[k]/2);
   applyEff(eff);
-  if(c.money) G.money += c.money;
-  if(c.income) G.bonusIncome += c.income;
-  if(c.debtChange) G.debt = Math.max(0, G.debt + c.debtChange);
-  if(c.later) G.pending.push({at:G.year+c.later.in, eff:c.later.eff, name:c.t});
-  let extra = "";
-  if(c.chance){
-    if(Math.random() < c.chance.p){ if(c.chance.ok) applyEff(c.chance.ok); extra = c.chance.okText || "結果還不錯。"; }
-    else { applyEff(c.chance.fail); extra = c.chance.failText || "事情沒照計畫走。"; }
-  }
-  addLog(`【${ev.title}】你選擇：${c.t}${extra?' → '+extra:''}`);
-  closeModal();
-  yearEnd(extra);
+  if(c.money)G.money+=c.money;if(c.income)G.bonus+=c.income;if(c.electionBonus)G.eb+=c.electionBonus;
+  if(c.debtChange)G.debt=Math.max(0,G.debt+c.debtChange);
+  if(c.later)G.pending.push({at:G.year+c.later.in,eff:c.later.eff,name:c.t});
+  let ex="";
+  if(c.chance){if(Math.random()<c.chance.p){if(c.chance.ok)applyEff(c.chance.ok);ex=c.chance.okText||"結果還不錯。"}else{applyEff(c.chance.fail);ex=c.chance.failText||"事情沒照計畫走。"}}
+  addLog(`【${ev.title}】你選擇：${c.t}${ex?" → "+ex:""}`);
+  closeModal();yearEnd(ex);
 }
-
-function yearEnd(extra){
-  // 收入結算
-  const inc = income();
-  G.money += inc;
-  G.debt = Math.round(G.debt * 1.03); // 利息滾動
-  addLog(`年度結算：國庫 ${inc>=0?'+':''}${inc}`);
-  G.history.push({...G.stats, approval:approval(G.stats)});
-
-  // 失敗條件
-  const s = G.stats;
-  if(s.stab<=8) return finish("revolution");
-  if(G.money < -30 && G.debt > 150) return finish("bankrupt");
-  if(G.money < 0){ G.debt += -G.money + 5; addLog("國庫赤字，自動舉債補洞。"); G.money = 0; }
-
-  // 選舉 / 政權考驗
-  if(G.year % 4 === 0 && G.year < TOTAL_YEARS){
-    const a = approval(s);
-    if(isDemocracy(G.country)){
-      const win = a + (Math.random()*10-5) >= 42;
-      if(!win) return finish("election");
-      openModal(`<div class="kicker">第 ${G.year} 年 · 大選</div><h2>你連任成功！</h2><p>支持度 ${a}%，選民再給你四年。</p><button class="btn" onclick="closeModal();nextYear()">繼續執政</button>`);
-      return;
-    } else {
-      if(s.stab < 25 || (a < 30 && s.free < 30)){
-        return finish("coup");
-      }
-      openModal(`<div class="kicker">第 ${G.year} 年 · 黨代表大會</div><h2>權力鞏固</h2><p>黨內和軍方繼續支持你。不過民間支持度是 ${a}%。</p><button class="btn" onclick="closeModal();nextYear()">繼續執政</button>`);
-      return;
+function yearEnd(ex){
+  const inc=income();G.money+=inc;G.debt=Math.round(G.debt*1.03);
+  addLog(`年度結算：國庫 ${inc>=0?"+":""}${inc}`);
+  G.hist.push({...G.stats,approval:approval(G.stats)});
+  const s=G.stats;
+  if(s.stab<=8)return finish("人民起義");
+  if(G.money<-30&&G.debt>150)return finish("國家破產");
+  if(G.money<0){G.debt+=-G.money+5;addLog("國庫赤字，自動舉債補洞。");G.money=0}
+  const next=`<div class="acts"><button class="go" data-next>進入第 ${G.year+1} 年</button></div>`;
+  if(G.year%4===0&&G.year<YEARS){
+    const a=approval(s);
+    if(isDemo(G.country)){
+      if(a+G.eb+(Math.random()*10-5)<42)return finish("選舉落敗");
+      return openModal(`<div class="k">第 ${G.year} 年 · 大選</div><h2>你連任成功！</h2><p>支持度 ${a}%，選民再給你四年。</p>${next}`);
     }
+    if(s.stab<25||(a<30&&s.free<30))return finish("軍事政變");
+    return openModal(`<div class="k">第 ${G.year} 年 · 黨代表大會</div><h2>權力鞏固</h2><p>黨內和軍方繼續支持你。民間支持度是 ${a}%。</p>${next}`);
   }
-  if(G.year >= TOTAL_YEARS) return finish("end");
-  if(extra){
-    openModal(`<div class="kicker">結果</div><p>${extra}</p><button class="btn" onclick="closeModal();nextYear()">下一年</button>`);
-    return;
-  }
+  if(G.year>=YEARS)return finish(null);
+  if(ex)return openModal(`<div class="k">結果</div><p>${ex}</p>${next}`);
   nextYear();
 }
-
-function nextYear(){ G.year++; render(); }
-
-/* ============================================================
-   結局判定
-   ============================================================ */
-function finish(reason){
-  G.over = true;
-  const s = G.stats; const a = approval(s);
-  let title, text;
-  const early = {
-    revolution:["人民起義","街頭失控，你搭直升機離開總統府。歷史課本會怎麼寫你，你大概不想知道。"],
-    bankrupt:["國家破產","國債違約，貨幣崩盤，超市架子空了。你被迫下台，接手的是 IMF 的財政顧問。"],
-    election:["選舉落敗",`支持度只剩 ${a}%，選民用選票把你送回家。至少這是和平的權力交接。`],
-    coup:["軍事政變","某天早上電視台開始播放軍歌。你被軟禁在官邸，將軍們宣布「暫時接管」。"],
-  };
-  if(early[reason]){ [title,text] = early[reason]; }
-  else {
-    const endings = [
-      [()=>s.eco>=72 && s.edu>=65 && s.clean>=55, "發展奇蹟", "工廠、大學和乾淨的政府一起長大。國際媒體開始用「下一隻亞洲小龍」形容你的國家。"],
-      [()=>s.env>=72 && s.life>=60, "綠色模範國", "你沒有走先污染後治理的老路，國家成為氣候外交的明星。"],
-      [()=>s.eco>=68 && s.env<30, "灰色奇蹟", "GDP 數字很漂亮，但河流是黑的、天空是灰的。下一代要幫你還這筆帳。"],
-      [()=>s.clean<25, "盜賊統治", "國庫的錢流進了瑞士帳戶。國家停滯不前，但某些家族變得非常有錢。"],
-      [()=>s.free<25 && s.stab>=60, "強人治國", "社會很安靜，因為沒有人敢大聲說話。國家穩定，但這種穩定能撐多久？"],
-      [()=>s.life>=68 && G.debt>130, "福利過頭", "人民過得不錯，但國家背了巨額債務，接任者要面對痛苦的緊縮。"],
-      [()=>s.intl>=78, "區域外交樞紐", "大國都想拉攏你，你學會在夾縫中替國家爭取最大利益。"],
-      [()=>s.free>=70 && s.clean>=60, "民主深化", "經濟也許沒有飛起來，但你留下了比較公平、透明的制度。"],
-      [()=>s.eco>=55, "中等收入陷阱", "國家脫離了貧窮，卻卡在中間：工資漲了，但產業升級沒跟上。"],
-    ];
-    const hit = endings.find(e=>e[0]());
-    [title,text] = hit ? [hit[1],hit[2]] : ["原地踏步","十二年過去，國家看起來跟你上任時差不多。人民對你沒有太多記憶。"];
+function nextYear(){G.year++;renderWorld();renderUI()}
+function finish(early){
+  G.over=true;const s=G.stats,a=approval(s);
+  const E={"人民起義":"街頭失控，你搭直升機離開總統府。歷史課本會怎麼寫你，你大概不想知道。",
+    "國家破產":"國債違約，貨幣崩盤，超市架子空了。你被迫下台，接手的是 IMF 的財政顧問。",
+    "選舉落敗":`支持度只剩 ${a}%，選民用選票把你送回家。至少這是和平的權力交接。`,
+    "軍事政變":"某天早上電視台開始播放軍歌。你被軟禁在官邸，將軍們宣布「暫時接管」。"};
+  let title=early,text=E[early];
+  if(!early){
+    const L=[[s.eco>=72&&s.edu>=65&&s.clean>=55,"發展奇蹟","工廠、大學和乾淨的政府一起長大。國際媒體開始叫你的國家「下一隻亞洲小龍」。"],
+      [s.env>=72&&s.life>=60,"綠色模範國","你沒有走先污染後治理的老路，國家成為氣候外交的明星。"],
+      [s.eco>=68&&s.env<30,"灰色奇蹟","GDP 數字很漂亮，但河流是黑的、天空是灰的。下一代要幫你還這筆帳。"],
+      [s.clean<25,"盜賊統治","國庫的錢流進了海外帳戶。國家停滯不前，但某些家族變得非常有錢。"],
+      [s.free<25&&s.stab>=60,"強人治國","社會很安靜，因為沒有人敢大聲說話。這種穩定能撐多久？"],
+      [s.life>=68&&G.debt>130,"福利過頭","人民過得不錯，但國家背了巨額債務，接任者要面對痛苦的緊縮。"],
+      [s.intl>=78,"區域外交樞紐","大國都想拉攏你，你學會在夾縫中替國家爭取最大利益。"],
+      [s.free>=70&&s.clean>=60,"民主深化","經濟也許沒有飛起來，但你留下了比較公平、透明的制度。"],
+      [s.eco>=55,"中等收入陷阱","國家脫離了貧窮，卻卡在中間：工資漲了，產業升級沒跟上。"]];
+    const h=L.find(e=>e[0]);[title,text]=h?[h[1],h[2]]:["原地踏步","十二年過去，國家看起來跟你上任時差不多。人民對你沒有太多記憶。"];
   }
-  const score = Math.round(KEYS.reduce((t,k)=>t+s[k],0)/KEYS.length + a*0.5 - Math.max(0,G.debt-80)*0.2 + G.year*2);
-  render();
-  openModal(`
-    <div class="ending">
-      <div class="kicker">${G.country.flag} ${G.country.name} · 執政 ${G.year} 年</div>
-      <h2>${title}</h2>
-      <p>${text}</p>
-      <p>最終支持度 <b>${a}%</b>　債務 <b>${G.debt}</b>　總分 <b>${score}</b></p>
-      ${chartSVG()}
-      <div class="actions">
-        <button class="btn" onclick="closeModal();newGame(G.country)">同一國再玩一次</button>
-        <button class="btn ghost" onclick="closeModal();G=null;render()">換一個國家</button>
-      </div>
-    </div>`);
+  const got=store.get("dl-endings",{});got[title]=1;store.set("dl-endings",got);
+  const score=Math.round(KEYS.reduce((t,k)=>t+s[k],0)/KEYS.length+a*.5-Math.max(0,G.debt-80)*.2+G.year*2);
+  renderWorld();renderUI();
+  const c1=rndCitizen(),c2=rndCitizen();
+  openModal(`<div class="k">${G.country.flag} ${G.country.name} · 執政 ${G.year} 年 · 結局</div><h2>${title}</h2><p>${text}</p>
+    <p>最終支持度 <b>${a}%</b>　債務 <b>${G.debt}</b>　總分 <b>${score}</b>　圖鑑 <b>${Object.keys(got).length}/${ENDINGS.length}</b></p>
+    ${c1?`<div class="quote"><small>${c1.role}回顧你的任期：</small>${voice(c1).t}</div>`:""}
+    <p class="mood" style="margin-top:12px">你一路看著的四個人：</p>
+    ${G.lives.map(p=>`<div class="quote"><small>${p.name}，${p.alive?`現在 ${p.age} 歲，幸福感 ${p.hap}`:"已離世"}：</small>${p.story[p.story.length-1].t}</div>`).join("")}
+    ${chart()}
+    <div class="acts"><button class="go" data-again>同一國再玩一次</button><button class="ghost" data-menu>換一個國家</button></div>`);
 }
 
 /* ============================================================
-   畫面
+   地圖：繪製、縮放、市民
    ============================================================ */
-function openModal(html){ document.getElementById("modal").innerHTML = `<div class="modal-bg"><div class="modal">${html}</div></div>`; }
-function closeModal(){ document.getElementById("modal").innerHTML = ""; }
-
-function chartSVG(){
-  const H = G.history; if(H.length<2) return "";
-  const W=500, Ht=180, pad=20;
-  const lines = [["eco","#b4432c"],["life","#2f7d4f"],["stab","#3b5b92"],["approval","#1f1d1a"]];
-  const x = i => pad + i*(W-2*pad)/(Math.max(H.length-1,1));
-  const y = v => Ht-pad - v*(Ht-2*pad)/100;
-  const paths = lines.map(([k,c])=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${H.map((h,i)=>`${x(i)},${y(h[k])}`).join(" ")}"/>`).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${Ht}">
-    <line x1="${pad}" x2="${W-pad}" y1="${y(50)}" y2="${y(50)}" stroke="#ddd" stroke-dasharray="4"/>
-    ${paths}</svg>
-    <div class="legend"><span style="color:#b4432c">● 經濟</span><span style="color:#2f7d4f">● 民生</span><span style="color:#3b5b92">● 穩定</span><span>● 支持度</span></div>`;
+const view={s:1,tx:0,ty:0,fit:1,W:0,H:0};
+function fitView(){
+  const r=$("map").getBoundingClientRect();view.W=r.width;view.H=r.height;
+  view.fit=Math.max(Math.min(view.W/1560,view.H/1080),Math.min(view.W/1150,view.H/1080));
+  view.s=view.fit;view.tx=view.W/2-800*view.s;view.ty=view.H/2-530*view.s;apply();
+}
+function apply(){$("world").setAttribute("transform",`translate(${view.tx},${view.ty}) scale(${view.s})`)}
+function zoomAt(px,py,f){
+  const s2=Math.max(view.fit*.7,Math.min(3.2,view.s*f));
+  const wx=(px-view.tx)/view.s,wy=(py-view.ty)/view.s;
+  view.s=s2;view.tx=px-wx*s2;view.ty=py-wy*s2;apply();
+}
+function renderWorld(){
+  let s=`<rect x="-1200" y="-900" width="4000" height="2900" fill="#63b6c4"/>`;
+  for(let i=0;i<40;i++){const x=(i*397)%1800-100,y=(i*263)%1200-80;s+=`<path d="M${x} ${y}q10 -5 20 0t20 0" stroke="#86c9d4" stroke-width="2" fill="none"/>`}
+  const g=DISTRICTS[0];
+  for(const d of DISTRICTS.slice(1)){
+    s+=`<line x1="${g.x}" y1="${g.y}" x2="${d.x}" y2="${d.y}" stroke="#b79d74" stroke-width="18" stroke-linecap="round"/><line x1="${g.x}" y1="${g.y-3}" x2="${d.x}" y2="${d.y-3}" stroke="#e6d6b4" stroke-width="12" stroke-linecap="round"/>`;
+  }
+  // 小船
+  [[1440,600],[1400,440],[1180,900],[200,700],[150,380]].forEach(([x,y],i)=>{s+=`<g transform="translate(${x},${y})"><polygon points="-14,0 14,0 9,6 -9,6" fill="${i%2?'#fff':'#e0703a'}"/><polygon points="0,-2 0,-20 10,-4" fill="#fff"/></g>`});
+  const env=G.stats.env;
+  for(const d of DISTRICTS){
+    const n=Math.min(SLOTS.length,3+(G.cat[d.cat]||0));
+    s+=`<g class="isl" data-d="${d.id}">${islandSVG(d.x,d.y,d.R,()=>d.kind,n,env)}</g>`;
+  }
+  $("static").innerHTML=s;
+  $("smog").setAttribute("opacity",env<45?((45-env)/45*.38).toFixed(2):0);
+  spawnCitizens();
+  renderLabels();
+}
+function renderLabels(){
+  $("labels").innerHTML=DISTRICTS.map(d=>`<button class="lbl ${ui.dist===d.id?'on':''}" data-d="${d.id}" id="L${d.id}"><b>${d.n}</b><span class="ln">${d.name}</span>${G.cat[d.cat]?`<em>${G.cat[d.cat]}</em>`:""}</button>`).join("");
+}
+let cits=[],bubs=[];
+const SKIN=["#f1c7a3","#d9a27a","#b97d55","#8d5a3b","#6b4329"],SHIRT=["#e0703a","#5c93c0","#f6d67a","#8fca72","#c9523e","#fff","#9b7ad1","#3e8a77"];
+function spawnCitizens(){
+  cits=[];bubs.forEach(b=>b.el.remove());bubs=[];
+  const s=G.stats;
+  for(const d of DISTRICTS){
+    const n=3+Math.min(4,Math.floor((G.cat[d.cat]||0)/1.5))+(d.id==="gov"?1:0);
+    for(let i=0;i<n;i++)cits.push(mkCit(d,false));
+  }
+  if(s.stab<35||s.free<20&&s.stab<55){for(let i=0;i<9;i++)cits.push(mkCit(DISTRICTS[0],true))}
+  $("people").innerHTML=cits.map((c,i)=>`<g id="c${i}">${c.pro?`<line x1="3" y1="-6" x2="3" y2="-22" stroke="#7a6a55" stroke-width=".8"/><rect x="-2" y="-27" width="10" height="7" fill="#fff" stroke="#c9523e" stroke-width=".8"/>`:""}<ellipse cx="0" cy="0" rx="3.4" ry="1.4" fill="rgba(0,0,0,.18)"/><rect x="-2.6" y="-9" width="5.2" height="7.5" rx="2.2" fill="${c.pro?'#c9523e':c.shirt}"/><circle cx="0" cy="-11.2" r="2.7" fill="${c.skin}"/></g>`).join("");
+  cits.forEach((c,i)=>c.el=$("c"+i));
+}
+function mkCit(d,pro){
+  const p=randPt(d,pro);
+  return {d,pro,x:p.x,y:p.y,tx:p.x,ty:p.y,wait:Math.random()*2,sp:10+Math.random()*10,ph:Math.random()*6,
+    role:pro?"抗議民眾":rnd(d.roles),shirt:rnd(SHIRT),skin:rnd(SKIN)};
+}
+function randPt(d,pro){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*(pro?.35:.78);return{x:d.x+Math.cos(a)*d.R*r,y:d.y+(pro?30:0)+Math.sin(a)*d.R*.5*r}}
+const rndCitizen=()=>cits.length?rnd(cits):null;
+function voice(c){
+  if(c.pro)return{t:rnd(["下台！下台！","我們要麵包，不要謊言！","還我們自由！","貪官滾出去！"]),bad:1};
+  const s=G.stats,cand=[];
+  for(const r of G.recent.filter(r=>r.y>=G.year-2)){const p=POLICIES.find(x=>x.id===r.id);if(p.v){const like=Math.random()<.35+approval(s)/200;cand.push({t:p.v[like?0:1],bad:!like},{t:p.v[like?0:1],bad:!like})}}
+  for(const [f,t,b] of STAT_LINES)if(f(s,G))cand.push({t,bad:b});
+  cand.push({t:rnd(c.d.lines),bad:0});
+  return rnd(cand);
+}
+let last=0,nextBub=0,nextTick=0,raf=0;
+function startLoop(){cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop)}
+function loop(now){
+  raf=requestAnimationFrame(loop);
+  if(!G||$("game").classList.contains("hidden"))return;
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  for(const c of cits){
+    if(c.wait>0){c.wait-=dt}else{
+      const dx=c.tx-c.x,dy=c.ty-c.y,dd=Math.hypot(dx,dy);
+      if(dd<1){c.wait=1+Math.random()*3;const p=randPt(c.d,c.pro);c.tx=p.x;c.ty=p.y}
+      else{const st=Math.min(dd,c.sp*(c.pro?.4:1)*dt);c.x+=dx/dd*st;c.y+=dy/dd*st;c.ph+=dt*12}
+    }
+    const bob=c.wait>0?0:Math.abs(Math.sin(c.ph))*1.2;
+    c.el.setAttribute("transform",`translate(${c.x.toFixed(1)},${(c.y-bob).toFixed(1)})`);
+  }
+  for(const d of DISTRICTS){const el=$("L"+d.id);if(!el)continue;
+    el.style.left=(d.x*view.s+view.tx)+"px";el.style.top=((d.y-d.R*.55-22)*view.s+view.ty)+"px";
+    el.querySelector(".ln").textContent=view.s<.42?d.short:d.name;}
+  const close=view.s>=1.1;
+  $("zhint").classList.toggle("hidden",close||!!$("modal").innerHTML);
+  if(close&&now>nextBub&&bubs.length<5){
+    nextBub=now+1300;
+    const vis=cits.filter(c=>{const x=c.x*view.s+view.tx,y=c.y*view.s+view.ty;return x>40&&x<view.W-40&&y>120&&y<view.H-120&&!bubs.some(b=>b.c===c||Math.hypot(b.c.x-c.x,b.c.y-c.y)*view.s<130)});
+    if(vis.length){const c=rnd(vis),v=voice(c),el=document.createElement("div");
+      el.className="bub"+(v.bad?" angry":"");el.innerHTML=`<small>${c.role}</small>${v.t}`;$("bubbles").appendChild(el);
+      bubs.push({c,el,until:now+5200})}
+  }
+  bubs=bubs.filter(b=>{if(now>b.until||!close){b.el.remove();return false}
+    b.el.style.left=(b.c.x*view.s+view.tx)+"px";b.el.style.top=((b.c.y-15)*view.s+view.ty)+"px";return true});
+  if(now>nextTick){nextTick=now+6500;const lp=G.lives.filter(p=>p.alive);if(lp.length&&Math.random()<.3){const p=rnd(lp);$("ticker").innerHTML=`<small>${p.name} · ${p.age} 歲</small>${p.story[p.story.length-1].t}`;return}const c=rndCitizen();if(c){const v=voice(c);$("ticker").innerHTML=`<small>市民之聲 · ${c.d.short}</small>${c.role}：「${v.t}」`}}
+}
+// 拖曳／縮放
+{
+  const m=$("map"),pts=new Map();let moved=0,pinch=null;
+  m.addEventListener("pointerdown",e=>{m.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;pinch=null});
+  m.addEventListener("pointermove",e=>{
+    if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(pts.size===1){view.tx+=dx;view.ty+=dy;moved+=Math.abs(dx)+Math.abs(dy);p.x=e.clientX;p.y=e.clientY;apply();return}
+    p.x=e.clientX;p.y=e.clientY;const [a,b]=[...pts.values()],dist=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    const r=m.getBoundingClientRect();
+    if(pinch){zoomAt(mx-r.left,my-r.top,dist/pinch.d);view.tx+=mx-pinch.mx;view.ty+=my-pinch.my;apply()}
+    pinch={d:dist,mx,my};moved+=10;
+  });
+  const up=e=>{pts.delete(e.pointerId);pinch=null};
+  m.addEventListener("pointerup",e=>{
+    if(pts.size===1&&moved<6){const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".isl");if(t)openDist(t.dataset.d)}
+    up(e)});
+  m.addEventListener("pointercancel",up);
+  m.addEventListener("wheel",e=>{e.preventDefault();const r=m.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015))},{passive:false});
+  $("zin").onclick=()=>zoomAt(view.W/2,view.H/2,1.4);
+  $("zout").onclick=()=>zoomAt(view.W/2,view.H/2,1/1.4);
+  $("zfit").onclick=fitView;
+  addEventListener("resize",()=>{if(G){const r=$("map").getBoundingClientRect();view.W=r.width;view.H=r.height}});
 }
 
-function renderPick(){
-  return `
-  <header class="top"><h1>開發中國家領導人模擬器</h1><span class="sub">選一個國家，用 ${TOTAL_YEARS} 年改變它的命運</span></header>
-  <p class="hint">每年可以推行最多 2 項政策，接著會遇到一個突發事件。有些政策要好幾年才看得到效果；每個國家的特性會放大某些政策。民主國家每 4 年要選舉，威權國家要小心政變。</p>
-  <div class="grid countries">
-    ${COUNTRIES.map(c=>`
-      <button class="c-card" onclick="newGame(COUNTRIES.find(x=>x.id==='${c.id}'))">
-        <div class="flag">${c.flag}</div>
-        <h3>${c.name} <span class="tag">${c.regime}</span></h3>
-        <p class="hint">${c.blurb}</p>
-        ${c.tags.map(t=>`<span class="tag">${t}</span>`).join("")}
-      </button>`).join("")}
-  </div>`;
+/* ============================================================
+   介面
+   ============================================================ */
+function openDist(id){ui.dist=id;renderUI();renderLabels();
+  const d=DISTRICTS.find(x=>x.id===id);if(view.s<1.0&&innerWidth>700){/* 輕輕把島移到畫面中間 */view.tx=view.W*.42-d.x*view.s;view.ty=view.H*.5-d.y*view.s;apply()}}
+function renderUI(){
+  const s=G.stats,a=approval(s),inc=income(),c=G.country,left=4-((G.year-1)%4);
+  $("hud").innerHTML=`<button class="hbtn" data-quit aria-label="回選單">←</button>
+    <div class="card title"><b>${c.flag} ${c.name}</b><span>第 ${G.year}/${YEARS} 年 · ${isDemo(c)?"選舉":"黨代表大會"}倒數 ${left} 年</span></div>
+    <div class="chips"><div class="card chip">國庫<b>${G.money}</b></div><div class="card chip ${inc<0?'warn':''}">年收入<b>${inc>=0?"+":""}${inc}</b></div>
+    <div class="card chip ${G.debt>110?'warn':''}">債務<b>${G.debt}</b></div><div class="card chip ${a<42?'warn':''}">支持度<b>${a}%</b></div></div>
+    <div class="right"><button class="card tbtn" data-life>${ui.life?"收起":"四個人的人生"}</button><button class="card tbtn" data-stats>${ui.stats?"收起儀表板":"國家儀表板"}</button></div>`;
+  // 儀表板
+  const sd=$("statsDrawer");sd.classList.toggle("hidden",!ui.stats||(innerWidth<=700&&!!ui.dist));
+  sd.innerHTML=`<button class="x" data-stats aria-label="關閉">×</button><h2>國家儀表板</h2>
+    <div class="stat"><div class="row"><b>支持度</b><b>${a}%</b></div><div class="bar ${a<42?'low':a>65?'high':''}"><i style="width:${a}%"></i></div></div>
+    ${KEYS.map(k=>{const d=G.dl[k]||0;return `<div class="stat" title="${STATS[k].d}"><div class="row"><span>${STATS[k].n}${d?`<span class="d ${d>0?'p':'n'}">${d>0?"+":""}${d}</span>`:""}</span><span>${s[k]}</span></div><div class="bar ${s[k]<30?'low':s[k]>70?'high':''}"><i style="width:${s[k]}%"></i></div></div>`}).join("")}
+    ${G.pending.length?`<p class="mood">醞釀中：${G.pending.map(p=>`${p.name}（第 ${p.at} 年）`).join("、")}</p>`:""}
+    ${chart()}<div class="log">${G.log.slice(0,40).map(l=>`<div><b>Y${l.y}</b>${l.t}</div>`).join("")}</div>`;
+  const ld=$("lifeDrawer");ld.classList.toggle("hidden",!ui.life);
+  if(ui.life){sd.classList.add("hidden");ld.innerHTML=`<button class="x" data-life aria-label="關閉">×</button><h2>四個人的人生</h2>
+    <p class="mood">他們跟你同一年開始這段旅程。出生在哪裡，很大程度決定了他們的人生；你的政策，決定剩下的那一部分。</p>
+    ${G.lives.map(p=>`<div class="life ${p.alive?'':'dead'}"><h4>${p.name}<span>${p.alive?`${p.age} 歲 · 幸福感 ${p.hap}`:"已離世"}</span></h4>
+      ${p.alive?`<div class="hap"><i style="width:${p.hap}%"></i></div>`:""}
+      <ol reversed>${[...p.story].reverse().map(x=>`<li><b>Y${x.y}</b>${x.t}</li>`).join("")}</ol></div>`).join("")}`}
+  // 島嶼政策
+  const dd=$("distDrawer");
+  if(ui.dist){
+    const d=DISTRICTS.find(x=>x.id===ui.dist),list=POLICIES.filter(p=>p.cat===d.cat),full=ui.sel.length>=slots();
+    const cz=cits.find(x=>x.d===d&&!x.pro);
+    dd.classList.remove("hidden");
+    dd.innerHTML=`<button class="x" data-closed aria-label="關閉">×</button><h2><b>${d.n}</b>${d.name}</h2>
+      <p class="mood">${cz?`${cz.role}說：「${voice(cz).t}」`:""}</p>
+      ${list.map(p=>{const sel=ui.sel.includes(p.id),m=mult(p.tag),n=G.used[p.id]||0;
+        return `<button class="pc ${sel?'sel':''} ${!sel&&full?'dis':''}" data-p="${p.id}"><span class="cost">$${p.cost}</span><h4>${p.name}</h4><p>${p.desc}</p>
+        <div class="eff">${fmtEff(p.eff,p)}</div>${p.later?`<div class="eff">⏳ ${p.later.in} 年後：${fmtEff(p.later.eff)}</div>`:""}
+        ${m>1?`<span class="tag g">國情加成 ×${m}</span>`:m<1?`<span class="tag b">國情不利 ×${m}</span>`:""}${n?`<span class="tag">已推 ${n} 次，效果遞減</span>`:""}${p.shield?`<span class="tag g">可減輕災害</span>`:""}</button>`}).join("")}`;
+  }else dd.classList.add("hidden");
+  // 托盤
+  const cost=ui.sel.reduce((t,id)=>t+POLICIES.find(p=>p.id===id).cost,0),n=slots();
+  $("tray").innerHTML=`<div class="slots"><span>點島嶼選政策：</span>${Array.from({length:n},(_,i)=>{const id=ui.sel[i];if(!id)return `<span class="slot">空的政策欄</span>`;const p=POLICIES.find(x=>x.id===id);return `<span class="slot full">${p.name}<button data-p="${id}" aria-label="移除">×</button></span>`}).join("")}</div>
+    <button class="ghost" data-borrow>發債 +25</button>
+    <button class="go" data-end ${cost>G.money||G.over?"disabled":""}>結束第 ${G.year} 年${cost?`（花 ${cost}）`:""}</button>`;
 }
+function chart(){
+  const H=G.hist;if(H.length<2)return "";
+  const W=360,Ht=140,p=14,x=i=>p+i*(W-2*p)/(H.length-1),y=v=>Ht-p-v*(Ht-2*p)/100;
+  const L=[["eco","#e0703a","經濟"],["life","#2f8a55","民生"],["stab","#5c93c0","穩定"],["approval","#2e2a24","支持度"]];
+  return `<svg class="chart" viewBox="0 0 ${W} ${Ht}" preserveAspectRatio="none"><line x1="${p}" x2="${W-p}" y1="${y(50)}" y2="${y(50)}" stroke="#ddd" stroke-dasharray="4"/>
+    ${L.map(([k,c])=>`<polyline fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" points="${H.map((h,i)=>`${x(i)},${y(h[k])}`).join(" ")}"/>`).join("")}</svg>
+    <div class="legend">${L.map(([,c,n])=>`<span style="color:${c}">● ${n}</span>`).join("")}</div>`;
+}
+function openModal(h){$("modal").innerHTML=`<div class="mbg"><div class="modal">${h}</div></div>`}
+function closeModal(){$("modal").innerHTML=""}
+function toMenu(){closeModal();G=null;cancelAnimationFrame(raf);$("game").classList.add("hidden");$("menu").classList.remove("hidden");$("bubbles").innerHTML="";renderMenu()}
 
-function renderGame(){
-  const s = G.stats; const a = approval(s);
-  const cats = ["全部", ...new Set(POLICIES.map(p=>p.cat))];
-  const list = POLICIES.filter(p=>ui.cat==="全部"||p.cat===ui.cat);
-  const cost = ui.selected.reduce((t,id)=>t+POLICIES.find(p=>p.id===id).cost,0);
-  const nextElection = 4 - ((G.year-1)%4);
-  return `
-  <header class="top">
-    <h1>${G.country.flag} ${G.country.name}</h1>
-    <span class="sub">第 ${G.year} / ${TOTAL_YEARS} 年 · ${G.country.regime} · ${isDemocracy(G.country)?`距下次選舉 ${nextElection} 年`:`距黨代表大會 ${nextElection} 年`}</span>
-  </header>
-  <div class="layout">
-    <aside class="panel">
-      <div class="money">
-        <div>國庫<b>${G.money}</b></div>
-        <div>預估收入<b>${income()>=0?'+':''}${income()}</b></div>
-        <div>債務<b style="color:${G.debt>110?'var(--bad)':'inherit'}">${G.debt}</b></div>
-      </div>
-      <div class="stat"><div class="lbl"><b>支持度</b><b>${a}%</b></div><div class="bar ${a<40?'low':a>65?'high':''}"><i style="width:${a}%"></i></div></div>
-      ${KEYS.map(k=>{
-        const d = G.lastDelta[k]||0;
-        return `<div class="stat" title="${STATS[k].desc}"><div class="lbl"><span>${STATS[k].name}${d?`<span class="delta ${d>0?'p':'n'}">${d>0?'+':''}${d}</span>`:''}</span><span>${s[k]}</span></div>
-        <div class="bar ${s[k]<30?'low':s[k]>70?'high':''}"><i style="width:${s[k]}%"></i></div></div>`;
-      }).join("")}
-      ${G.pending.length?`<p class="pending">⏳ 醞釀中：${G.pending.map(p=>`${p.name}（第${p.at}年）`).join("、")}</p>`:''}
-      ${chartSVG()}
-      <div class="log">${G.log.map(l=>`<div><span class="y">Y${l.y}</span> ${l.t}</div>`).join("")}</div>
-    </aside>
-    <main>
-      <div class="cats">${cats.map(c=>`<button class="${ui.cat===c?'on':''}" onclick="ui.cat='${c}';render()">${c}</button>`).join("")}</div>
-      <div class="grid policies">
-        ${list.map(p=>{
-          const sel = ui.selected.includes(p.id);
-          const full = !sel && ui.selected.length>=2;
-          const m = mult(p.tag); const times = G.used[p.id]||0;
-          return `<button class="p-card ${sel?'sel':''} ${full?'dis':''}" onclick="togglePolicy('${p.id}')">
-            <span class="cost">💰${p.cost}</span>
-            <h4>${p.name}</h4>
-            <p>${p.desc}</p>
-            <div class="eff">${fmtEff(p.eff,{income:p.income,upkeep:p.upkeep,debtChange:p.debtChange})}</div>
-            ${p.later?`<div class="eff pending">⏳ ${p.later.in} 年後：${fmtEff(p.later.eff)}</div>`:''}
-            ${m>1?`<span class="tag" style="color:var(--good)">國情加成 ×${m}</span>`:m<1?`<span class="tag" style="color:var(--bad)">國情不利 ×${m}</span>`:''}
-            ${times?`<span class="tag">已推行 ${times} 次，效果遞減</span>`:''}
-          </button>`;
-        }).join("")}
-      </div>
-      <div class="actions">
-        <button class="btn" onclick="endYear()" ${cost>G.money?'disabled':''}>結束這一年（花費 ${cost}）</button>
-        <button class="btn ghost" onclick="borrow()">發行國債 +25</button>
-        <span class="hint">已選 ${ui.selected.length}/2 ${cost>G.money?'· 國庫不夠':''}</span>
-      </div>
-    </main>
-  </div>`;
+/* 事件綁定 */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;const D=t.dataset;
+  if(t.classList.contains("chap")){pick=+D.i;renderMenu();return}
+  if(t.id==="enter")return newGame(COUNTRIES[pick]);
+  if(t.id==="diff"){hard=!hard;store.set("dl-hard",hard);renderMenu();return}
+  if(t.id==="bHelp")return openModal(`<div class="k">玩法</div><h2>怎麼當個好領導人？</h2>
+    <p>1. 選一個國家，每國起點、體制、國情加成都不同。<br>2. 每座島是一個政策領域，點島挑政策，每年最多 2 項（清廉 60 以上 3 項）。<br>3. 推完會遇到突發事件，你要做決定。<br>4. 有些政策好幾年後才見效；同一政策重複推會越來越沒用。<br>5. 民主國家每 4 年選舉，支持度太低會下台；威權國家要小心政變。<br>6. 錢不夠可以發債，但債太多會被 IMF 找上門，甚至破產。<br>7. 放大地圖看市民在說什麼，他們會對你的政策有反應。</p>
+    <p>「困難」模式起始國庫 −15、債務 +20。</p><div class="acts"><button class="go" data-close>知道了</button></div>`);
+  if(t.id==="bGal"){const got=store.get("dl-endings",{});return openModal(`<div class="k">結局圖鑑</div><h2>已解鎖 ${Object.keys(got).length} / ${ENDINGS.length}</h2>
+    <div class="gal">${ENDINGS.map(n=>`<div class="${got[n]?'':'lock'}">${got[n]?n:"？？？"}</div>`).join("")}</div><div class="acts"><button class="go" data-close>關閉</button></div>`)}
+  if("close" in D)return closeModal();
+  if("next" in D){closeModal();return nextYear()}
+  if("again" in D){const c=G.country;closeModal();return newGame(c)}
+  if("menu" in D)return toMenu();
+  if("quit" in D)return openModal(`<h2>回到選單？</h2><p>這一局的進度不會保留。</p><div class="acts"><button class="go" data-menu>回選單</button><button class="ghost" data-close>繼續玩</button></div>`);
+  if("ev" in D)return chooseEvent(D.ev,+D.i);
+  if(!G)return;
+  if(t.classList.contains("lbl")){openDist(D.d);return}
+  if("p" in D){if(!t.classList.contains("dis")||ui.sel.includes(D.p))toggle(D.p);return}
+  if("closed" in D){ui.dist=null;renderUI();renderLabels();return}
+  if("stats" in D){ui.stats=!ui.stats;if(ui.stats)ui.life=false;renderUI();return}
+  if("life" in D){ui.life=!ui.life;renderUI();return}
+  if("borrow" in D)return borrow();
+  if("end" in D)return endYear();
+});
+renderMenu();
 }
-
-function render(){
-  document.getElementById("app").innerHTML = G ? renderGame() : renderPick();
-}
-render();
 </script>
 </body>
 </html>
